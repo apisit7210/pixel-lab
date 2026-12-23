@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pixel Lab</title>
+<meta name="claude:search" content="เว็บช่วยสอน Image Processing แบบโต้ตอบ ทดลองพิกัด pixel Filtering (Mean Gaussian Median) Adaptive Threshold ปรับ blockSize และ C Histogram Threshold 5 แบบ Otsu Morphology kernel iterations Equalize equalizeHist CLAHE clipLimit tileGridSize Edge Detection Sobel Laplacian Canny Contour findContours contourArea boundingRect วาดเส้นและสี่เหลี่ยมด้วยคำสั่ง OpenCV ดูค่าสี RGB BGR CMY HSV เดินดู Convolution ทีละช่อง และลอง Threshold กับ Morphology บนตาราง pixel ทุกหน้ามีโค้ด cv2 ที่เปลี่ยนตามค่าที่ปรับ">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f7fc,#0f1724);--card:light-dark(#fff,#18233a);--ink:light-dark(#14213d,#e8eef8);--mute:light-dark(#5a6780,#9fb0cc);--line:light-dark(#d9e2f0,#2b3a57);--blue:#3c78d8;--navy:#1f3864;--org:#d96600;--grn:#2e9e4f;--red:#d33}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Sarabun,system-ui,sans-serif;overflow-x:clip}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+button,select,input{font:inherit;font-size:16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--navy);color:#fff;padding:20px 16px 0}
+header .in{max-width:1240px;margin:auto}
+header h1{margin:0;font-size:clamp(30px,5vw,46px);line-height:1.05}
+header p{margin:6px 0 14px;color:#c9daf8;max-width:70ch}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav a{flex:none;color:#c9daf8;text-decoration:none;padding:10px 16px;border-radius:10px 10px 0 0;font-weight:600;min-height:44px}
+nav a.on{background:var(--bg);color:var(--ink)}
+main{max-width:1240px;margin:auto;padding:20px 16px 48px}
+section{display:none}section.on{display:block}
+h2{font-size:30px;line-height:1.1;margin:0 0 6px}
+.lead{color:var(--mute);margin:0 0 18px;max-width:75ch}
+.two{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card h3{margin:0 0 10px;font-size:19px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0}
+label{color:var(--mute);font-size:14px}
+input[type=number]{width:84px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+input[type=range]{flex:1;min-width:140px;accent-color:var(--blue)}
+select{padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px}
+button{min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-weight:600}
+button.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--org);outline-offset:2px}
+pre{overflow-x:auto;margin:10px 0 0;background:#0f1a2e;color:#e6edf7;border-radius:10px;padding:12px 14px;font-size:14px;line-height:1.6}
+pre .c{color:#7fd38a}pre .s{color:#ffb86b}
+.note{border-left:4px solid var(--org);background:light-dark(#fff4e8,#2a2116);padding:10px 12px;border-radius:0 10px 10px 0;font-size:15px;margin-top:12px}
+.big{font-size:22px;font-weight:700}
+.muted{color:var(--mute);font-size:14px}
+</style>
+<header><div class="in">
+<h1>Pixel Lab</h1>
+<p>ภาพคือตารางตัวเลข ลองปรับค่าแล้วดูว่า pixel เปลี่ยนอย่างไร และคำสั่ง OpenCV ที่ตรงกันเขียนอย่างไร</p>
+<nav id="nav">
+<a href="#coord">1 · พิกัด</a>
+<a href="#color">2 · ระบบสี</a>
+<a href="#kernel">3 · Kernel</a>
+<a href="#filter">4 · Filtering</a>
+<a href="#contrast">5 · Equalize & CLAHE</a>
+<a href="#thresh">6 · Histogram & Threshold</a>
+<a href="#adapt">7 · Adaptive</a>
+<a href="#morph">8 · Morphology</a>
+<a href="#edge">9 · Edge</a>
+<a href="#contour">10 · Contour</a>
+</nav>
+</div></header>
+<main>
+
+<!-- ===== 1 Coordinates ===== -->
+<style>
+#cv{width:100%;height:auto;background:#fff;border-radius:10px;border:1px solid var(--line);touch-action:none;cursor:crosshair}
+#pix{display:grid;gap:1px;background:var(--line);border-radius:8px;overflow:hidden;width:100%}
+#pix div{aspect-ratio:1;cursor:pointer}
+#pix div.hl{outline:3px solid var(--org);outline-offset:-3px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin-top:10px;font-size:15px}
+.kv b{font-family:"JetBrains Mono",monospace}
+</style>
+<section id="coord">
+<h2>พิกัด (x, y) ของภาพ</h2>
+<p class="lead">มุมซ้ายบนคือ (0, 0) · x เพิ่มไปทางขวา (คอลัมน์) · y เพิ่มลงล่าง (แถว) · คลิกบนภาพ 2 ครั้งเพื่อกำหนดจุดเริ่มและจุดจบ</p>
+<div class="two">
+<div class="card">
+<canvas id="cv" width="680" height="478"></canvas>
+<div class="muted" id="hov">เลื่อนเมาส์บนภาพเพื่อดูพิกัด</div>
+</div>
+<div class="card">
+<h3>วาดด้วยคำสั่ง OpenCV</h3>
+<div class="row"><label for="shape">รูปทรง</label>
+<select id="shape"><option value="line">cv2.line</option><option value="rect">cv2.rectangle</option><option value="circle">cv2.circle</option><option value="text">cv2.putText</option></select></div>
+<div class="row"><label id="l1">pt1 (x, y)</label><input type="number" id="x1" value="100"><input type="number" id="y1" value="100"></div>
+<div class="row" id="r2"><label id="l2">pt2 (x, y)</label><input type="number" id="x2" value="500"><input type="number" id="y2" value="350"></div>
+<div class="row"><label>สี (B, G, R)</label><input type="number" id="cb" value="0" min="0" max="255"><input type="number" id="cg" value="0" min="0" max="255"><input type="number" id="cr" value="255" min="0" max="255"></div>
+<div class="row"><label for="th">thickness</label><input type="number" id="th" value="3" min="-1" max="20"><span class="muted">(-1 = ระบายทึบ)</span></div>
+<pre id="code1"></pre>
+<div class="note">สีใน OpenCV เรียงเป็น <b>(B, G, R)</b> · (0, 0, 255) จึงเป็นสีแดง</div>
+</div>
+</div>
+
+<div class="two" style="margin-top:20px">
+<div class="card">
+<h3>ซูมเข้าไปดู pixel: ภาพขนาด 16 × 10</h3>
+<div id="pix"></div>
+</div>
+<div class="card">
+<h3>ค่าของ pixel ที่ชี้</h3>
+<div class="kv">
+<span>พิกัด</span><b id="pxy">(x, y) = –</b>
+<span>อ่านค่า</span><b id="pval">img[y, x] = –</b>
+<span>ขนาดภาพ</span><b>img.shape = (10, 16, 3)</b>
+</div>
+<div id="pswatch" style="height:56px;border-radius:10px;margin-top:12px;border:1px solid var(--line)"></div>
+<div class="note">อ่านค่าต้องใส่ <b>แถว (y) ก่อน คอลัมน์ (x)</b> → <code>img[y, x]</code> แต่ตอนวาดใช้ <code>(x, y)</code> · img.shape ได้ (สูง, กว้าง, ช่องสี)</div>
+</div>
+</div>
+</section>
+
+<!-- ===== 2 Color ===== -->
+<style>
+#sw{height:150px;border-radius:14px;border:1px solid var(--line)}
+.ch{display:grid;grid-template-columns:28px 1fr 52px;gap:10px;align-items:center;margin:6px 0}
+.ch b{font-size:18px}
+.sys{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:14px}
+.sys div{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px}
+.sys small{display:block;color:var(--mute)}
+.sys span{font:600 15px "JetBrains Mono",monospace}
+#hue{position:relative;height:34px;border-radius:8px;background:linear-gradient(90deg,red,#ff0,lime,cyan,blue,#f0f,red);margin-top:8px}
+#hue i{position:absolute;top:-4px;bottom:-4px;border:3px solid #fff;box-shadow:0 0 0 1px #000;border-radius:4px}
+#hscale{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+</style>
+<section id="color">
+<h2>ระบบสี RGB · BGR · CMY · HSV</h2>
+<p class="lead">ปรับได้ทั้งแถบ RGB และแถบ HSV ค่าทุกระบบจะเปลี่ยนตาม · ค่า HSV ใช้ช่วงแบบ OpenCV (H 0–179, S และ V 0–255)</p>
+<div class="two">
+<div class="card">
+<div id="sw"></div>
+<h3 style="margin-top:14px">RGB (แสง: บวกกัน)</h3>
+<div class="ch"><b style="color:#d33">R</b><input type="range" id="R" min="0" max="255" value="255"><span class="mono" id="Rv"></span></div>
+<div class="ch"><b style="color:#2e9e4f">G</b><input type="range" id="G" min="0" max="255" value="120"><span class="mono" id="Gv"></span></div>
+<div class="ch"><b style="color:#3c78d8">B</b><input type="range" id="B" min="0" max="255" value="0"><span class="mono" id="Bv"></span></div>
+<h3 style="margin-top:14px">HSV (เฉดสี · ความสด · ความสว่าง)</h3>
+<div class="ch"><b>H</b><input type="range" id="H" min="0" max="179" value="14"><span class="mono" id="Hv"></span></div>
+<div class="ch"><b>S</b><input type="range" id="S" min="0" max="255" value="255"><span class="mono" id="Sv"></span></div>
+<div class="ch"><b>V</b><input type="range" id="V" min="0" max="255" value="255"><span class="mono" id="Vv"></span></div>
+</div>
+<div class="card">
+<h3>สีเดียวกัน เขียนได้หลายแบบ</h3>
+<div class="sys">
+<div><small>RGB (ทั่วไป, Matplotlib)</small><span id="sRGB"></span></div>
+<div><small>BGR (OpenCV)</small><span id="sBGR"></span></div>
+<div><small>CMY (หมึกพิมพ์ = 255 − RGB)</small><span id="sCMY"></span></div>
+<div><small>HSV (OpenCV)</small><span id="sHSV"></span></div>
+<div><small>HEX (เว็บ)</small><span id="sHEX"></span></div>
+</div>
+<h3 style="margin-top:16px">ตำแหน่ง H บนวงสี และช่วง inRange ± <span id="rgv">10</span></h3>
+<div id="hue"></div>
+<div id="hscale"><span>0 แดง</span><span>30 เหลือง</span><span>60 เขียว</span><span>90 ฟ้า</span><span>120 น้ำเงิน</span><span>150 ม่วง</span><span>179 แดง</span></div>
+<div class="row"><label for="rg">ความกว้างช่วง</label><input type="range" id="rg" min="2" max="30" value="10"></div>
+<pre id="code2"></pre>
+<div class="note" id="rednote">สีแดงอยู่ทั้งต้นและท้ายของ H (ใกล้ 0 และ 179) ถ้าช่วงเกินขอบต้องใช้ inRange 2 ครั้งแล้วรวมกัน</div>
+</div>
+</div>
+</section>
+
+<!-- ===== 3 Kernel ===== -->
+<style>
+.conv{display:flex;flex-wrap:wrap;gap:18px;align-items:center}
+.g{display:grid;gap:3px}
+.g div{width:clamp(30px,5vw,44px);aspect-ratio:1;display:grid;place-items:center;border:1px solid var(--line);border-radius:6px;font:600 16px "JetBrains Mono",monospace;background:var(--card)}
+#gI div{cursor:pointer}
+#gI div.one{background:light-dark(#dbe7fb,#26406b)}
+#gI div.win{background:#f6c9c3;color:#14213d}
+#gI div.win.one{background:#e89a90}
+#gK div{background:light-dark(#e7ecfb,#232f52);border-color:var(--blue)}
+#gO div.done{background:light-dark(#eef7e9,#1f3a26)}
+#gO div.cur{background:#b7f07a;color:#14213d;border-color:var(--grn)}
+.op{font-size:30px;color:var(--mute)}
+.cap{text-align:center;font-weight:700;margin-top:4px}
+#calc{font:15px/1.7 "JetBrains Mono",monospace;background:var(--bg);border-radius:10px;padding:10px 12px;margin-top:12px;overflow-wrap:anywhere}
+</style>
+<section id="kernel">
+<h2>Kernel เลื่อนทีละช่อง (Convolution)</h2>
+<p class="lead">kernel 3×3 วางทับภาพ คูณค่าที่ตรงกันแล้วบวกรวม ได้ 1 ช่องของผลลัพธ์ จากนั้นเลื่อนไปช่องถัดไป · คลิกช่องในภาพ I เพื่อสลับ 0/1</p>
+<div class="card">
+<div class="conv">
+<div><div class="g" id="gI"></div><div class="cap">I (ภาพ)</div></div>
+<div class="op">∗</div>
+<div><div class="g" id="gK"></div><div class="cap">K (kernel)</div></div>
+<div class="op">=</div>
+<div><div class="g" id="gO"></div><div class="cap">I ∗ K</div></div>
+</div>
+<div class="row" style="margin-top:14px">
+<button id="prev">◀ ก่อนหน้า</button><button class="pri" id="next">ถัดไป ▶</button><button id="play">เล่นอัตโนมัติ</button><button id="all">คำนวณทั้งหมด</button>
+<label for="kp">kernel</label><select id="kp"><option value="x">ตัวอย่าง (X)</option><option value="mean">Mean (เฉลี่ย ÷ 9)</option><option value="sharp">Sharpen</option><option value="sobel">Sobel X</option></select>
+</div>
+<div id="calc"></div>
+<pre id="code3"></pre>
+<div class="note">ตัวอย่างนี้แสดงเฉพาะตำแหน่งที่ kernel อยู่ในภาพครบ ภาพ 7×7 จึงได้ผล 5×5 ส่วน <code>cv2.filter2D</code> จริงจะเติมขอบให้ได้ขนาดเท่าภาพเดิม</div>
+</div>
+</section>
+
+<!-- ===== Contrast: Equalize & CLAHE ===== -->
+<style>
+.ccv{width:100%;height:auto;image-rendering:pixelated;border-radius:8px;border:1px solid var(--line);cursor:crosshair;display:block}
+</style>
+<section id="contrast">
+<h2>ปรับ Contrast: Equalize &amp; CLAHE</h2>
+<p class="lead">ภาพซีดหรือมืดมี histogram กองแคบ ทำให้ threshold และ edge หาวัตถุยาก · ภาพตัวอย่างฝั่งซ้ายอยู่ในเงา มีเหรียญจาง ๆ 2 เหรียญ · คลิกบนภาพเพื่อดูว่า pixel ถูกเปลี่ยนค่าอย่างไร</p>
+<div class="card">
+<div class="row"><span class="muted">วิธี</span><div class="seg" id="qOp"><button data-op="orig">ภาพเดิม</button><button data-op="eq" aria-pressed="true">equalizeHist</button><button data-op="clahe">CLAHE</button></div></div>
+<div id="qClahe" hidden>
+<div class="row"><label for="qClip">clipLimit = <b id="qClipv"></b></label><input type="range" id="qClip" min="1" max="10" step="0.5" value="2"></div>
+<div class="row"><label for="qTile">tileGridSize</label><select id="qTile"><option value="2">(2, 2)</option><option value="4" selected>(4, 4)</option><option value="8">(8, 8)</option></select>
+<label><input type="checkbox" id="qGrid" checked> แสดงเส้นแบ่ง tile</label></div>
+</div>
+<div class="grids" style="margin-top:12px">
+<div><canvas id="qA" class="ccv" width="512" height="384"></canvas><div class="cap">ภาพเดิม</div><canvas id="qHA" class="cvw" width="512" height="190" style="margin-top:8px"></canvas></div>
+<div><canvas id="qB" class="ccv" width="512" height="384"></canvas><div class="cap" id="qBcap"></div><canvas id="qHB" class="cvw" width="512" height="190" style="margin-top:8px"></canvas></div>
+</div>
+<div class="legend"><span><i style="background:#9aa5b8"></i>Histogram (จำนวน pixel)</span><span><i style="background:#d96600"></i>CDF (สะสม)</span></div>
+<div class="two" style="margin-top:12px">
+<div class="info" id="qInfo" style="margin-top:0"></div>
+<div><canvas id="qMap" class="cvw" width="380" height="250"></canvas><div class="cap" id="qMapcap"></div></div>
+</div>
+<pre id="code10"></pre>
+<div class="note" id="qNote"></div>
+</div>
+</section>
+
+<!-- ===== Threshold + Histogram ===== -->
+<style>
+.grids{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+.pg{display:grid;gap:2px}
+.pg div{aspect-ratio:1;display:grid;place-items:center;font:600 clamp(9px,1.3vw,12px) "JetBrains Mono",monospace;border-radius:3px}
+.chg{outline:3px solid var(--org);outline-offset:-3px}
+[hidden]{display:none!important}
+.cvw{width:100%;height:auto;border-radius:8px;border:1px solid var(--line);background:#fff;display:block}
+#hist{cursor:ew-resize;touch-action:none}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.info{font:15px/1.7 "JetBrains Mono",monospace;background:var(--bg);border-radius:10px;padding:10px 12px;margin-top:10px;overflow-wrap:anywhere}
+.pg div{cursor:pointer}
+.pg div.wk{outline:3px solid #22c55e;outline-offset:-3px}
+.pg div.wd{outline:3px dashed var(--org);outline-offset:-3px}
+.pg div.sel{box-shadow:inset 0 0 0 3px #e0245e}
+.pg div.hw{outline:2px solid var(--blue);outline-offset:-2px}
+table.ct{border-collapse:collapse;width:100%;font-size:15px;margin-top:8px}
+table.ct th,table.ct td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
+table.ct td{font-family:"JetBrains Mono",monospace}
+table.ct tr.out td{color:var(--red);text-decoration:line-through}
+</style>
+<section id="thresh">
+<h2>Histogram + Threshold 5 แบบ</h2>
+<p class="lead">Histogram นับว่าแต่ละระดับความสว่างมีกี่ pixel · ลากบนกราฟเพื่อเลื่อนค่า T แล้วดูว่า pixel แต่ละกลุ่มถูกเปลี่ยนเป็นค่าอะไร</p>
+<div class="card">
+<div class="row"><label for="tType">ชนิด</label>
+<select id="tType"><option value="BINARY">THRESH_BINARY</option><option value="BINARY_INV">THRESH_BINARY_INV</option><option value="TRUNC">THRESH_TRUNC</option><option value="TOZERO">THRESH_TOZERO</option><option value="TOZERO_INV">THRESH_TOZERO_INV</option></select>
+<label><input type="checkbox" id="tOtsu"> ใช้ Otsu (หา T อัตโนมัติ)</label></div>
+<div class="row"><label for="tT">T = <b id="tTv"></b></label><input type="range" id="tT" min="0" max="255" value="127"></div>
+<div class="two">
+<div><canvas id="hist" class="cvw" width="640" height="250"></canvas><div class="cap">Histogram (32 ช่อง) · ลากเพื่อเลื่อน T</div></div>
+<div><canvas id="xfer" class="cvw" width="380" height="250"></canvas><div class="cap">ค่าเดิม (แกนนอน) → ค่าใหม่ (แกนตั้ง)</div></div>
+</div>
+<div class="grids" style="margin-top:14px">
+<div><div class="pg" id="tI"></div><div class="cap">Gray เดิม</div></div>
+<div><div class="pg" id="tO"></div><div class="cap" id="tOcap"></div></div>
+</div>
+<div class="info" id="tInfo"></div>
+<pre id="code7"></pre>
+<div class="note" id="tNote"></div>
+</div>
+</section>
+
+<!-- ===== Morphology ===== -->
+<section id="morph">
+<h2>Morphology: ขนาด kernel และ iterations</h2>
+<p class="lead">ภาพ Gray ผ่าน THRESH_BINARY ก่อน แล้วเลือกคำสั่ง ขนาด kernel และจำนวนรอบ · กรอบส้ม = pixel ที่เปลี่ยนไปจากภาพ threshold</p>
+<div class="card">
+<div class="row"><label for="mT">threshold T = <b id="mTv"></b></label><input type="range" id="mT" min="0" max="255" value="127"></div>
+<div class="row"><span class="muted">คำสั่ง</span><div class="seg" id="mOp"><button data-op="dilate" aria-pressed="true">Dilation</button><button data-op="erode">Erosion</button><button data-op="open">Opening</button><button data-op="close">Closing</button></div></div>
+<div class="row"><label for="mK">kernel</label><select id="mK"><option value="2" selected>2 × 2</option><option value="3">3 × 3</option><option value="5">5 × 5</option></select>
+<label for="mIt">iterations</label><select id="mIt"><option>1</option><option selected>2</option><option>3</option></select>
+<span class="muted">รูปร่าง kernel (ส้ม = จุดอ้างอิง)</span><div class="mini w" id="mKer"></div></div>
+<div class="grids" style="margin-top:12px">
+<div><div class="pg" id="mS"></div><div class="cap" id="mScap"></div></div>
+<div><div class="pg" id="mR"></div><div class="cap" id="mRcap"></div></div>
+</div>
+<pre id="code4"></pre>
+<div class="note" id="mNote"></div>
+</div>
+</section>
+
+<!-- ===== Edge ===== -->
+<section id="edge">
+<h2>Edge Detection: Sobel · Laplacian · Canny</h2>
+<p class="lead">ขอบคือที่ที่ค่าความสว่างเปลี่ยนเร็ว · ภาพมีสี่เหลี่ยมสว่าง (ซ้าย) และสี่เหลี่ยมจาง (ขวา) · คลิก pixel เพื่อดูการคำนวณ</p>
+<div class="card">
+<div class="row"><span class="muted">วิธี</span><div class="seg" id="eOp"><button data-op="sx" aria-pressed="true">Sobel X</button><button data-op="sy">Sobel Y</button><button data-op="sxy">Sobel XY</button><button data-op="lap">Laplacian</button><button data-op="canny">Canny</button></div></div>
+<div class="row" id="eDdRow"><label for="eDd">ddepth</label><select id="eDd"><option value="u8">-1 (uint8 เหมือนภาพเดิม)</option><option value="f64">cv2.CV_64F แล้ว convertScaleAbs</option></select></div>
+<div id="eCanny" hidden>
+<div class="row"><label for="eT1">Threshold1 = <b id="eT1v"></b></label><input type="range" id="eT1" min="0" max="255" value="50"></div>
+<div class="row"><label for="eT2">Threshold2 = <b id="eT2v"></b></label><input type="range" id="eT2" min="0" max="255" value="200"></div>
+</div>
+<div class="grids" style="margin-top:12px">
+<div><div class="pg" id="eI"></div><div class="cap">Gray เดิม</div></div>
+<div><div class="pg" id="eO"></div><div class="cap" id="eOcap"></div></div>
+</div>
+<div class="detail" id="eDet"></div>
+<div class="info" id="eCalc"></div>
+<pre id="code8"></pre>
+<div class="note" id="eNote"></div>
+</div>
+</section>
+
+<!-- ===== Contour ===== -->
+<section id="contour">
+<h2>Contour: หาเส้นรอบวัตถุและนับจำนวน</h2>
+<p class="lead">ภาพขาวดำ (ผลจาก threshold) · คลิกหรือลากบนตารางเพื่อระบาย pixel ขาว/ดำ · เส้นเขียว = contour, กรอบฟ้า = boundingRect</p>
+<div class="two">
+<div class="card">
+<canvas id="cC" class="cvw" width="640" height="480" style="touch-action:none;cursor:crosshair;background:#111"></canvas>
+<div class="row"><button id="cP1">ตัวอย่าง: เหรียญ</button><button id="cP2">ตัวอย่าง: วงแหวน</button><button id="cP3">ล้างภาพ</button></div>
+</div>
+<div class="card">
+<div class="row"><label for="cMode">mode</label><select id="cMode"><option value="EXTERNAL">RETR_EXTERNAL (เฉพาะขอบนอก)</option><option value="TREE">RETR_TREE (รวมขอบในของรู)</option></select></div>
+<div class="row"><label for="cMin">กรองพื้นที่ &gt; <b id="cMinv"></b></label><input type="range" id="cMin" min="0" max="20" value="3"></div>
+<div class="big" id="cCount"></div>
+<div style="overflow-x:auto"><table class="ct"><thead><tr><th>#</th><th>ชนิด</th><th>len(c)</th><th>contourArea</th><th>boundingRect</th></tr></thead><tbody id="cTab"></tbody></table></div>
+</div>
+</div>
+<div class="card" style="margin-top:16px">
+<pre id="code9" style="margin-top:0"></pre>
+<div class="note">contour คือรายการพิกัดของ pixel ขอบ เรียงต่อกันเป็นเส้น · <b>contourArea</b> คิดพื้นที่ภายในเส้นที่ลากผ่านจุดกลางของ pixel ขอบ จึงน้อยกว่าจำนวน pixel และจุดเดี่ยว ๆ ได้พื้นที่ 0 · จึงต้องกรองด้วยพื้นที่ก่อนนับ เพื่อไม่ให้ noise ถูกนับเป็นวัตถุ</div>
+</div>
+</section>
+
+<!-- ===== Filtering ===== -->
+<style>
+#fI div,#fO div{cursor:pointer}
+.pg div.nb{outline:2px solid var(--blue);outline-offset:-2px}
+.pg div.cen{outline:3px solid var(--org);outline-offset:-3px}
+.mini{display:inline-grid;gap:2px;vertical-align:top}
+.mini div{min-width:34px;height:30px;display:grid;place-items:center;border-radius:4px;font:600 13px "JetBrains Mono",monospace;padding:0 3px}
+.mini.w div{background:light-dark(#e7ecfb,#232f52);color:var(--ink)}
+.detail{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;margin-top:10px}
+.sorted span{display:inline-block;padding:2px 5px;margin:2px;border-radius:4px;background:var(--bg);font:600 13px "JetBrains Mono",monospace}
+.sorted span.mid{background:#b7f07a;color:#14213d}
+</style>
+<section id="filter">
+<h2>Filtering ลด noise ทีละ pixel</h2>
+<p class="lead">ภาพ Gray มีจุด noise ขาวดำ (salt &amp; pepper) ปน · เลือก filter และขนาด kernel แล้วคลิก pixel ใดก็ได้ เพื่อดูว่าค่าใหม่คำนวณมาจากเพื่อนบ้านอย่างไร</p>
+<div class="card">
+<div class="row">
+<label for="fType">filter</label>
+<select id="fType"><option value="mean">Mean (cv2.blur)</option><option value="gauss">Gaussian (cv2.GaussianBlur)</option><option value="median">Median (cv2.medianBlur)</option><option value="sharp">Sharpen (cv2.filter2D)</option></select>
+<label for="fK">kernel size</label>
+<select id="fK"><option>3</option><option>5</option><option>7</option></select>
+<button id="fNoise">สุ่ม noise ใหม่</button>
+</div>
+<div class="grids" style="margin-top:12px">
+<div><div class="pg" id="fI"></div><div class="cap">ภาพเดิม (มี noise)</div></div>
+<div><div class="pg" id="fO"></div><div class="cap" id="fOcap">หลัง filter</div></div>
+</div>
+<h3 style="margin:16px 0 0">คำนวณ pixel ที่เลือก</h3>
+<div class="detail" id="fDet"></div>
+<div id="fCalc" style="font:15px/1.7 'JetBrains Mono',monospace;background:var(--bg);border-radius:10px;padding:10px 12px;margin-top:10px;overflow-wrap:anywhere"></div>
+<pre id="code5"></pre>
+<div class="note" id="fNote"></div>
+</div>
+</section>
+
+<!-- ===== Adaptive ===== -->
+<style>
+.acv{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.acv canvas{width:100%;height:auto;image-rendering:pixelated;border-radius:8px;border:1px solid var(--line);cursor:crosshair;touch-action:manipulation}
+#prof{width:100%;height:auto;border-radius:8px;border:1px solid var(--line);background:#fff}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
+#aInfo{font:15px/1.8 "JetBrains Mono",monospace;background:var(--bg);border-radius:10px;padding:10px 12px}
+.ok{color:var(--grn);font-weight:700}.ng{color:var(--red);font-weight:700}
+</style>
+<section id="adapt">
+<h2>Adaptive Threshold: Block Size กับ C</h2>
+<p class="lead">ภาพที่แสงไม่เท่ากัน (ขวาล่างมืด) ใช้ค่า T เดียวทั้งภาพไม่ได้ · Adaptive จะหาค่า T ใหม่ให้ทุก pixel จากค่าเฉลี่ยของ pixel รอบ ๆ ใน block แล้วลบด้วย C · คลิกบนภาพเพื่อดูการคำนวณ</p>
+<div class="two">
+<div class="card">
+<div class="row"><label for="aB">blockSize = <b id="aBv"></b></label><input type="range" id="aB" min="3" max="35" step="2" value="15"></div>
+<div class="row"><label for="aC">C = <b id="aCv"></b></label><input type="range" id="aC" min="-10" max="30" step="1" value="8"></div>
+<div class="row"><label for="aM">วิธี</label><select id="aM"><option value="mean">ADAPTIVE_THRESH_MEAN_C</option><option value="gauss">ADAPTIVE_THRESH_GAUSSIAN_C</option></select></div>
+<div class="row"><button data-b="3" data-c="2" class="apre">Block เล็ก (3)</button><button data-b="15" data-c="8" class="apre">กำลังดี (15, C=8)</button><button data-b="35" data-c="0" class="apre">Block ใหญ่ (35)</button></div>
+</div>
+<div class="card">
+<h3>pixel ที่เลือก</h3>
+<div id="aInfo"></div>
+</div>
+</div>
+<div class="card" style="margin-top:16px">
+<div class="acv">
+<div><canvas id="aOrig"></canvas><div class="cap">Gray เดิม (กรอบส้ม = block)</div></div>
+<div><canvas id="aGlob"></canvas><div class="cap">Global threshold T = 127</div></div>
+<div><canvas id="aAdp"></canvas><div class="cap">Adaptive threshold</div></div>
+</div>
+<h3 style="margin:16px 0 6px">ค่าตามแนวแถว y = <span id="aRow"></span></h3>
+<canvas id="prof" width="900" height="220"></canvas>
+<div class="legend"><span><i style="background:#555"></i>ค่า pixel</span><span><i style="background:#3c78d8"></i>T = 127 (Global)</span><span><i style="background:#d96600"></i>T ของ Adaptive (ค่าเฉลี่ย − C)</span></div>
+<pre id="code6"></pre>
+<div class="note"><b>blockSize</b> = ขนาดกรอบรอบ pixel ที่ใช้หาค่าเฉลี่ย (ต้องเป็นเลขคี่ ≥ 3) · เล็กไป → เห็นแต่ขอบและ noise · ใหญ่ไป → เริ่มเหมือน Global<br><b>C</b> = ค่าที่ลบออกจากค่าเฉลี่ย → T = ค่าเฉลี่ย − C · C มาก → T ต่ำลง → ขาวมากขึ้น พื้นเรียบสะอาด · C น้อยหรือติดลบ → ดำมากขึ้น noise เยอะ</div>
+</div>
+</section>
+<p class="muted" style="text-align:center">ภาพตัวอย่างในหน้านี้สร้างขึ้นเพื่อการสอน</p>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* ---------- tabs ---------- */
+const tabs=['coord','color','kernel','filter','contrast','thresh','adapt','morph','edge','contour'];
+function route(){const h=location.hash.slice(1);const t=tabs.includes(h)?h:'coord';
+ tabs.forEach(k=>$(k).classList.toggle('on',k===t));
+ document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+t));
+ if(t==='coord')draw1();}
+addEventListener('hashchange',route);
+
+/* ---------- 1 coordinates ---------- */
+const cv=$('cv'),ctx=cv.getContext('2d');
+const W=600,H=400,OX=58,OY=40;let clickN=0;
+const num=id=>+$(id).value||0;
+function bgr(){return[num('cb'),num('cg'),num('cr')].map(v=>Math.max(0,Math.min(255,v)))}
+function draw1(){
+ ctx.clearRect(0,0,cv.width,cv.height);ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);
+ ctx.font='600 15px Sarabun';ctx.textAlign='center';ctx.fillStyle='#333';
+ ctx.strokeStyle='#ccd';ctx.setLineDash([4,4]);ctx.lineWidth=1;
+ for(let x=0;x<=W;x+=100){ctx.beginPath();ctx.moveTo(OX+x,OY);ctx.lineTo(OX+x,OY+H);ctx.stroke();ctx.fillText(x,OX+x,OY-10)}
+ ctx.textAlign='right';
+ for(let y=0;y<=H;y+=100){ctx.beginPath();ctx.moveTo(OX,OY+y);ctx.lineTo(OX+W,OY+y);ctx.stroke();ctx.fillText(y,OX-8,OY+y+5)}
+ ctx.setLineDash([]);ctx.strokeStyle='#222';ctx.lineWidth=2;
+ ctx.beginPath();ctx.moveTo(OX,OY);ctx.lineTo(OX+W+12,OY);ctx.moveTo(OX,OY);ctx.lineTo(OX,OY+H+12);ctx.stroke();
+ ctx.textAlign='left';ctx.fillText('x (คอลัมน์) →',OX+W-80,OY+H+30);ctx.save();ctx.translate(20,OY+H-20);ctx.rotate(-Math.PI/2);ctx.fillText('y (แถว) →',0,0);ctx.restore();
+ ctx.fillStyle='#d33';ctx.beginPath();ctx.arc(OX,OY,6,0,7);ctx.fill();ctx.fillText('(0, 0)',OX+8,OY+20);
+ const s=$('shape').value,[b,g,r]=bgr(),t=num('th'),x1=num('x1'),y1=num('y1'),x2=num('x2'),y2=num('y2');
+ const col=`rgb(${r},${g},${b})`;ctx.strokeStyle=ctx.fillStyle=col;ctx.lineWidth=Math.max(1,t);
+ ctx.save();ctx.beginPath();ctx.rect(OX,OY,W,H);ctx.clip();
+ if(s==='line'){ctx.beginPath();ctx.moveTo(OX+x1,OY+y1);ctx.lineTo(OX+x2,OY+y2);ctx.stroke()}
+ if(s==='rect'){t<0?ctx.fillRect(OX+x1,OY+y1,x2-x1,y2-y1):ctx.strokeRect(OX+x1,OY+y1,x2-x1,y2-y1)}
+ if(s==='circle'){ctx.beginPath();ctx.arc(OX+x1,OY+y1,Math.abs(x2),0,7);t<0?ctx.fill():ctx.stroke()}
+ if(s==='text'){ctx.font=`700 ${Math.max(12,Math.abs(x2)*30)}px sans-serif`;ctx.textAlign='left';ctx.fillText('Hello',OX+x1,OY+y1)}
+ ctx.restore();
+ const dot=(x,y,c,l)=>{ctx.fillStyle=c;ctx.beginPath();ctx.arc(OX+x,OY+y,6,0,7);ctx.fill();ctx.font='700 15px Sarabun';ctx.textAlign='left';ctx.fillText(l,OX+x+10,OY+y-8)};
+ dot(x1,y1,'#2e9e4f',`(${x1}, ${y1})`);if(s==='line'||s==='rect')dot(x2,y2,'#3c78d8',`(${x2}, ${y2})`);
+ const C=`(${b}, ${g}, ${r})`;let code;
+ if(s==='line')code=`cv2.line(img, (${x1}, ${y1}), (${x2}, ${y2}), ${C}, ${t})`;
+ if(s==='rect')code=`cv2.rectangle(img, (${x1}, ${y1}), (${x2}, ${y2}), ${C}, ${t})`;
+ if(s==='circle')code=`cv2.circle(img, (${x1}, ${y1}), ${Math.abs(x2)}, ${C}, ${t})`;
+ if(s==='text')code=`cv2.putText(img, "Hello", (${x1}, ${y1}),\n            cv2.FONT_HERSHEY_SIMPLEX, ${Math.abs(x2)}, ${C}, ${Math.max(1,t)})`;
+ $('code1').innerHTML=`<span class="c"># img = ภาพขนาด ${W}x${H} (กว้าง x สูง)</span>\n`+esc(code);
+}
+function setLabels(){const s=$('shape').value;
+ $('l1').textContent=s==='circle'?'center (x, y)':s==='text'?'จุดเริ่มข้อความ (x, y)':'pt1 (x, y)';
+ $('l2').textContent=s==='circle'?'radius':s==='text'?'fontScale':'pt2 (x, y)';
+ $('y2').style.display=(s==='circle'||s==='text')?'none':'';
+ if(s==='circle'&&num('x2')>250)$('x2').value=80;if(s==='text'&&num('x2')>5)$('x2').value=2;
+ if((s==='line'||s==='rect')&&num('x2')<20)$('x2').value=500;draw1()}
+['x1','y1','x2','y2','cb','cg','cr','th'].forEach(i=>$(i).addEventListener('input',draw1));
+$('shape').addEventListener('change',setLabels);
+function pos(e){const r=cv.getBoundingClientRect(),k=cv.width/r.width;return[Math.round((e.clientX-r.left)*k-OX),Math.round((e.clientY-r.top)*k-OY)]}
+cv.addEventListener('pointermove',e=>{const[x,y]=pos(e);$('hov').textContent=(x>=0&&y>=0&&x<=W&&y<=H)?`เมาส์อยู่ที่ (x, y) = (${x}, ${y})  →  แถวที่ ${y}, คอลัมน์ที่ ${x}`:'นอกภาพ'});
+cv.addEventListener('pointerdown',e=>{const[x,y]=pos(e);if(x<0||y<0||x>W||y>H)return;const s=$('shape').value;
+ if(clickN%2===0||s==='circle'||s==='text'){$('x1').value=x;$('y1').value=y}else{$('x2').value=x;$('y2').value=y}clickN++;draw1()});
+
+/* pixel zoom 16x10 */
+const PW=16,PH=10,pimg=[];
+for(let y=0;y<PH;y++){const row=[];for(let x=0;x<PW;x++){
+ let b=40+x*10,g=60+y*15,r=230-x*12;
+ if((x-4)**2+(y-4)**2<7){b=30;g=200;r=60}
+ if(x>=10&&x<=13&&y>=5&&y<=8){b=220;g=90;r=30}
+ row.push([b,g,r].map(v=>Math.max(0,Math.min(255,v))))}pimg.push(row)}
+$('pix').style.gridTemplateColumns=`repeat(${PW},minmax(0,1fr))`;
+$('pix').innerHTML=pimg.flatMap((row,y)=>row.map((p,x)=>`<div data-x="${x}" data-y="${y}" style="background:rgb(${p[2]},${p[1]},${p[0]})" title="(${x}, ${y})"></div>`)).join('');
+function showPix(el){if(!el||!el.dataset.x)return;document.querySelectorAll('#pix .hl').forEach(d=>d.classList.remove('hl'));el.classList.add('hl');
+ const x=+el.dataset.x,y=+el.dataset.y,p=pimg[y][x];$('pxy').textContent=`(x, y) = (${x}, ${y})`;$('pval').textContent=`img[${y}, ${x}] = [${p.join(', ')}]  (B, G, R)`;$('pswatch').style.background=`rgb(${p[2]},${p[1]},${p[0]})`}
+$('pix').addEventListener('pointerover',e=>showPix(e.target));$('pix').addEventListener('click',e=>showPix(e.target));
+showPix($('pix').children[4*PW+4]);
+
+/* ---------- 2 color ---------- */
+let lock=false;
+function rgb2hsv(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let h=0;
+ if(d){if(mx===r)h=60*(((g-b)/d)%6);else if(mx===g)h=60*((b-r)/d+2);else h=60*((r-g)/d+4)}if(h<0)h+=360;
+ return[Math.round(h/2)%180,Math.round(mx?d/mx*255:0),Math.round(mx*255)]}
+function hsv2rgb(H,S,V){const h=H*2,s=S/255,v=V/255,c=v*s,x=c*(1-Math.abs((h/60)%2-1)),m=v-c;
+ const [r,g,b]=h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];
+ return[r,g,b].map(t=>Math.round((t+m)*255))}
+function paint(){const r=+$('R').value,g=+$('G').value,b=+$('B').value,h=+$('H').value,s=+$('S').value,v=+$('V').value,rg=+$('rg').value;
+ ['R','G','B','H','S','V'].forEach(k=>$(k+'v').textContent=$(k).value);$('rgv').textContent=rg;
+ $('sw').style.background=`rgb(${r},${g},${b})`;
+ $('sRGB').textContent=`(${r}, ${g}, ${b})`;$('sBGR').textContent=`(${b}, ${g}, ${r})`;
+ $('sCMY').textContent=`(${255-r}, ${255-g}, ${255-b})`;$('sHSV').textContent=`(${h}, ${s}, ${v})`;
+ $('sHEX').textContent='#'+[r,g,b].map(t=>t.toString(16).padStart(2,'0')).join('').toUpperCase();
+ const lo=h-rg,hi=h+rg,seg=(a,z)=>`<i style="left:${a/180*100}%;width:${(z-a+1)/180*100}%"></i>`;
+ let segs=seg(Math.max(lo,0),Math.min(hi,179));if(lo<0)segs+=seg(180+lo,179);if(hi>179)segs+=seg(0,hi-180);
+ $('hue').innerHTML=segs;
+ const wrap=lo<0||hi>179;$('rednote').style.display=wrap?'':'none';
+ let c=`<span class="c"># สีนี้ใน OpenCV (เรียง B, G, R)</span>\ncolor = (${b}, ${g}, ${r})\n\n<span class="c"># ช่วงสีสำหรับ inRange (H ± ${rg})</span>\n`;
+ if(!wrap)c+=`mask = cv2.inRange(hsv, (${lo}, 50, 50), (${hi}, 255, 255))`;
+ else{const a=lo<0?[0,hi,180+lo,179]:[lo,179,0,hi-180];c+=`m1 = cv2.inRange(hsv, (${a[0]}, 50, 50), (${a[1]}, 255, 255))\nm2 = cv2.inRange(hsv, (${a[2]}, 50, 50), (${a[3]}, 255, 255))\nmask = cv2.bitwise_or(m1, m2)`}
+ $('code2').innerHTML=c}
+function fromRGB(){if(lock)return;lock=true;const[h,s,v]=rgb2hsv(+$('R').value,+$('G').value,+$('B').value);$('H').value=h;$('S').value=s;$('V').value=v;lock=false;paint()}
+function fromHSV(){if(lock)return;lock=true;const[r,g,b]=hsv2rgb(+$('H').value,+$('S').value,+$('V').value);$('R').value=r;$('G').value=g;$('B').value=b;lock=false;paint()}
+['R','G','B'].forEach(k=>$(k).addEventListener('input',fromRGB));['H','S','V'].forEach(k=>$(k).addEventListener('input',fromHSV));$('rg').addEventListener('input',paint);
+fromRGB();
+
+/* ---------- 3 kernel ---------- */
+let I=[[0,1,1,1,0,0,0],[0,0,1,1,1,0,0],[0,0,0,1,1,1,0],[0,0,0,1,1,0,0],[0,0,1,1,0,0,0],[0,1,1,0,0,0,0],[1,1,0,0,0,0,0]];
+const KP={x:{k:[[1,0,1],[0,1,0],[1,0,1]],d:1,n:'np.array([[1,0,1],[0,1,0],[1,0,1]])'},mean:{k:[[1,1,1],[1,1,1],[1,1,1]],d:9,n:'np.ones((3,3), np.float32) / 9'},sharp:{k:[[0,-1,0],[-1,5,-1],[0,-1,0]],d:1,n:'np.array([[0,-1,0],[-1,5,-1],[0,-1,0]])'},sobel:{k:[[-1,0,1],[-2,0,2],[-1,0,1]],d:1,n:'np.array([[-1,0,1],[-2,0,2],[-1,0,1]])'}};
+let step=0,timer=null;const N=25;
+const fmt=v=>Number.isInteger(v)?String(v):v.toFixed(2);
+function outAt(i,j){const P=KP[$('kp').value];let s=0;for(let a=0;a<3;a++)for(let b=0;b<3;b++)s+=I[i+a][j+b]*P.k[a][b];return s/P.d}
+function draw3(){const P=KP[$('kp').value],ci=Math.floor(step/5),cj=step%5;
+ $('gI').style.gridTemplateColumns='repeat(7,auto)';$('gK').style.gridTemplateColumns='repeat(3,auto)';$('gO').style.gridTemplateColumns='repeat(5,auto)';
+ $('gI').innerHTML=I.flatMap((r,i)=>r.map((v,j)=>`<div data-i="${i}" data-j="${j}" class="${v?'one ':''}${i>=ci&&i<ci+3&&j>=cj&&j<cj+3?'win':''}">${v}</div>`)).join('');
+ $('gK').innerHTML=P.k.flat().map(v=>`<div>${v}</div>`).join('');
+ let o='';for(let i=0;i<5;i++)for(let j=0;j<5;j++){const k=i*5+j;o+=`<div class="${k<step?'done':k===step?'cur':''}">${k<=step?fmt(outAt(i,j)):''}</div>`}$('gO').innerHTML=o;
+ const terms=[];for(let a=0;a<3;a++)for(let b=0;b<3;b++)terms.push(`${I[ci+a][cj+b]}×${P.k[a][b]}`);
+ $('calc').innerHTML=`ตำแหน่งที่ ${step+1}/25 · ผลลัพธ์แถว ${ci} คอลัมน์ ${cj}<br>${terms.join(' + ')}${P.d>1?` แล้ว ÷ ${P.d}`:''} = <b>${fmt(outAt(ci,cj))}</b>`;
+ $('code3').innerHTML=`kernel = ${esc(P.n)}\nresult = cv2.filter2D(img, -1, kernel)   <span class="c"># -1 = ชนิดข้อมูลเดียวกับภาพเดิม</span>`}
+$('next').onclick=()=>{step=Math.min(N-1,step+1);draw3()};$('prev').onclick=()=>{step=Math.max(0,step-1);draw3()};
+$('all').onclick=()=>{stop();step=N-1;draw3()};
+function stop(){clearInterval(timer);timer=null;$('play').textContent='เล่นอัตโนมัติ'}
+$('play').onclick=()=>{if(timer)return stop();if(step>=N-1)step=0;$('play').textContent='หยุด';timer=setInterval(()=>{step++;draw3();if(step>=N-1)stop()},700)};
+$('kp').onchange=()=>{step=0;draw3()};
+$('gI').addEventListener('click',e=>{const d=e.target.dataset;if(d.i===undefined)return;I[+d.i][+d.j]^=1;draw3()});
+draw3();
+
+/* ---------- shared helpers ---------- */
+const clp=(i,n)=>i<0?0:i>=n?n-1:i;
+const rf=(i,n)=>{while(i<0||i>=n){if(i<0)i=-i;if(i>=n)i=2*n-2-i}return i};
+const gc=(v,cls,y,x)=>`<div class="${cls||''}" data-y="${y}" data-x="${x}" style="background:rgb(${v},${v},${v});color:${v>120?'#000':'#fff'}">${v}</div>`;
+const sat=v=>Math.max(0,Math.min(255,Math.round(v)));
+function seg(id,cb){const el=$(id);el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;el.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));cb()});return()=>el.querySelector('[aria-pressed=true]').dataset.op}
+
+/* ---------- Threshold + Histogram ---------- */
+const TW=16,TH=12,G=[];
+{let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+ for(let y=0;y<TH;y++){const row=[];for(let x=0;x<TW;x++){let v=45+r()*45;
+  if((x-4)**2/9+(y-5.5)**2/13<1)v=180+r()*60;
+  if(x>=9&&x<=14&&y>=1&&y<=4)v=112+r()*36;
+  if(x>=10&&x<=14&&y>=7&&y<=10)v=190+r()*55;
+  row.push(sat(v))}G.push(row)}
+ G[2][1]=205;G[10][7]=215;G[6][4]=70;G[8][12]=60}
+const TF={BINARY:(v,T)=>v>T?255:0,BINARY_INV:(v,T)=>v>T?0:255,TRUNC:(v,T)=>v>T?T:v,TOZERO:(v,T)=>v>T?v:0,TOZERO_INV:(v,T)=>v>T?0:v};
+const TN={BINARY:'มากกว่า T → 255 (ขาว) · ไม่เกิน T → 0 (ดำ)',BINARY_INV:'กลับด้านกับ BINARY: มากกว่า T → 0 · ไม่เกิน T → 255',TRUNC:'มากกว่า T → ถูกตัดยอดเหลือเท่ากับ T · ไม่เกิน T → ค่าเดิม (ผลยังเป็นภาพ Gray)',TOZERO:'มากกว่า T → ค่าเดิม · ไม่เกิน T → 0 (เก็บเฉพาะส่วนสว่าง)',TOZERO_INV:'มากกว่า T → 0 · ไม่เกิน T → ค่าเดิม (เก็บเฉพาะส่วนมืด)'};
+function otsu(vals){const h=Array(256).fill(0);vals.forEach(v=>h[v]++);const N=vals.length;let sum=0;for(let i=0;i<256;i++)sum+=i*h[i];let sB=0,wB=0,best=-1,bt=0;
+ for(let t=0;t<256;t++){wB+=h[t];if(!wB)continue;const wF=N-wB;if(!wF)break;sB+=t*h[t];const d=sB/wB-(sum-sB)/wF,v=wB*wF*d*d;if(v>best){best=v;bt=t}}return bt}
+let tSel=[5,4];
+function tVal(){if($('tOtsu').checked){const t=otsu(G.flat());$('tT').value=t;return t}return +$('tT').value}
+function drawT(){const T=tVal(),ty=$('tType').value,f=TF[ty],ot=$('tOtsu').checked;$('tT').disabled=ot;$('tTv').textContent=T;
+ $('tI').style.gridTemplateColumns=$('tO').style.gridTemplateColumns=`repeat(${TW},minmax(0,1fr))`;
+ const[sy,sx]=tSel;
+ $('tI').innerHTML=G.flatMap((r,y)=>r.map((v,x)=>gc(v,(y===sy&&x===sx?'sel ':'')+(v>T?'hw':''),y,x))).join('');
+ $('tO').innerHTML=G.flatMap((r,y)=>r.map((v,x)=>gc(f(v,T),y===sy&&x===sx?'sel':'',y,x))).join('');
+ $('tOcap').textContent='หลัง THRESH_'+ty;
+ const v=G[sy][sx];$('tInfo').innerHTML=`pixel (${sx}, ${sy}) = ${v} → ${v} &gt; ${T} ? ${v>T?'ใช่':'ไม่'} → ค่าใหม่ = <b>${f(v,T)}</b> <span class="muted">(กรอบฟ้าในภาพเดิม = pixel ที่มากกว่า T)</span>`;
+ $('tNote').innerHTML=TN[ty]+(ot?`<br>Otsu หาค่า T ที่แบ่ง histogram เป็น 2 กลุ่มได้ชัดที่สุดให้อัตโนมัติ ค่าที่ได้คืนมาใน ret`:'');
+ $('code7').innerHTML=`<span class="c"># Histogram (สไลด์ใช้ 256 ช่อง ที่นี่ใช้ 32 ช่องเพื่อให้ดูง่าย)</span>\nhist = cv2.calcHist([gray], [0], None, [32], [0, 256])\n\n`+(ot?`ret, result = cv2.threshold(gray, 0, 255, cv2.THRESH_${ty} + cv2.THRESH_OTSU)\nprint(ret)   <span class="c"># ${T}</span>`:`ret, result = cv2.threshold(gray, ${T}, 255, cv2.THRESH_${ty})`);
+ // histogram
+ const c=$('hist').getContext('2d'),W=640,H=250,L=44,R=12,TP=14,B=30,bins=Array(32).fill(0);G.flat().forEach(v=>bins[v>>3]++);const mx=Math.max(...bins);
+ const X=v=>L+v/256*(W-L-R),Y=n=>H-B-n/mx*(H-B-TP);
+ c.fillStyle='#fff';c.fillRect(0,0,W,H);c.font='13px Sarabun,sans-serif';c.fillStyle='#555';c.strokeStyle='#e3e8f0';
+ for(let n=0;n<=mx;n+=Math.max(1,Math.ceil(mx/4))){c.beginPath();c.moveTo(L,Y(n));c.lineTo(W-R,Y(n));c.stroke();c.textAlign='right';c.fillText(n,L-6,Y(n)+4)}
+ bins.forEach((n,i)=>{c.fillStyle=(i*8+4)>T?'#3c78d8':'#9aa5b8';c.fillRect(X(i*8)+1,Y(n),X(8)-X(0)-2,H-B-Y(n))});
+ c.fillStyle='#555';c.textAlign='center';[0,64,128,192,255].forEach(v=>c.fillText(v,X(v),H-10));
+ c.strokeStyle='#d96600';c.lineWidth=3;c.beginPath();c.moveTo(X(T+.5),TP-6);c.lineTo(X(T+.5),H-B);c.stroke();c.lineWidth=1;
+ c.fillStyle='#d96600';c.font='bold 14px Sarabun,sans-serif';c.textAlign=X(T)>W-90?'right':'left';c.fillText(`T = ${T}`,X(T)+(X(T)>W-90?-8:8),TP+8);
+ c.save();c.translate(14,(H-B)/2);c.rotate(-Math.PI/2);c.fillStyle='#555';c.font='13px Sarabun,sans-serif';c.textAlign='center';c.fillText('จำนวน pixel',0,0);c.restore();
+ // transfer
+ const d=$('xfer').getContext('2d'),W2=380,X2=v=>40+v/255*(W2-56),Y2=v=>H-B-v/255*(H-B-TP);
+ d.fillStyle='#fff';d.fillRect(0,0,W2,H);d.strokeStyle='#e3e8f0';d.fillStyle='#555';d.font='12px Sarabun,sans-serif';
+ [0,128,255].forEach(v=>{d.beginPath();d.moveTo(X2(0),Y2(v));d.lineTo(X2(255),Y2(v));d.stroke();d.beginPath();d.moveTo(X2(v),Y2(0));d.lineTo(X2(v),Y2(255));d.stroke();d.textAlign='right';d.fillText(v,X2(0)-6,Y2(v)+4);d.textAlign='center';d.fillText(v,X2(v),H-12)});
+ d.strokeStyle='#d96600';d.setLineDash([5,4]);d.beginPath();d.moveTo(X2(T),Y2(0));d.lineTo(X2(T),Y2(255));d.stroke();d.setLineDash([]);
+ d.strokeStyle='#1f3864';d.lineWidth=3;d.beginPath();for(let v=0;v<=255;v++){const yy=Y2(f(v,T));if(v===0)d.moveTo(X2(v),yy);else if(v===T+1){d.lineTo(X2(v),Y2(f(T,T)));d.moveTo(X2(v),yy)}else d.lineTo(X2(v),yy)}d.stroke();d.lineWidth=1;
+ d.fillStyle='#e0245e';d.beginPath();d.arc(X2(v),Y2(f(v,T)),6,0,7);d.fill()}
+$('hist').addEventListener('pointerdown',e=>{if($('tOtsu').checked)return;const el=e.currentTarget;el.setPointerCapture(e.pointerId);const mv=ev=>{const r=el.getBoundingClientRect(),k=640/r.width;$('tT').value=Math.round(Math.max(0,Math.min(255,((ev.clientX-r.left)*k-44)/(640-56)*256)));drawT()};mv(e);el.onpointermove=ev=>{if(ev.buttons)mv(ev)}});
+['tT'].forEach(i=>$(i).addEventListener('input',drawT));$('tType').onchange=drawT;$('tOtsu').onchange=drawT;
+[$('tI'),$('tO')].forEach(el=>el.addEventListener('click',e=>{const d=e.target.dataset;if(d.y===undefined)return;tSel=[+d.y,+d.x];drawT()}));
+drawT();
+
+/* ---------- Contrast: Equalize & CLAHE ---------- */
+const QW=128,QH=96,Q=[];
+{let s=23;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+ const coins=[[20,30,10,1],[38,68,13,1],[86,28,12,0],[108,70,14,0]];
+ for(let y=0;y<QH;y++){const row=[];for(let x=0;x<QW;x++){
+  const dark=x<58;let v=dark?34+10*x/58:112+22*(x-58)/70;
+  for(const[cx,cy,rr,d]of coins){const dd=Math.hypot(x-cx,y-cy);if(dd<rr){v+=(d?14:22)+(d?3:5)*Math.sin(dd*1.3)}}
+  v+=2.5*Math.sin(x/2.2)*Math.sin(y/2.7)+(r()-.5)*6;row.push(sat(v))}Q.push(row)}}
+let qSel=[30,20];
+function qHist(A){const h=Array(256).fill(0);A.forEach(r=>r.forEach(v=>h[v]++));return h}
+function eqLUT(h,N){const lut=Array(256).fill(0);let i=0;while(!h[i])i++;if(h[i]===N){lut.fill(i);return lut}const sc=255/(N-h[i]);let sum=0;for(lut[i++]=0;i<256;i++){sum+=h[i];lut[i]=sat(sum*sc)}return lut}
+function claheRun(clip,g){const tw=Math.ceil(QW/g),th=Math.ceil(QH/g),area=tw*th,PW=tw*g,PH=th*g;
+ const px=(x,y)=>Q[rf(y,QH)][rf(x,QW)];
+ const luts=[];const lim=clip>0?Math.max(1,Math.floor(clip*area/256)):0;
+ for(let ty=0;ty<g;ty++){const row=[];for(let tx=0;tx<g;tx++){const h=Array(256).fill(0);for(let y=ty*th;y<(ty+1)*th;y++)for(let x=tx*tw;x<(tx+1)*tw;x++)h[px(x,y)]++;
+  if(lim>0){let cl=0;for(let i=0;i<256;i++)if(h[i]>lim){cl+=h[i]-lim;h[i]=lim}const b=Math.floor(cl/256),res=cl-b*256;for(let i=0;i<256;i++)h[i]+=b;if(res){const st=Math.max(Math.floor(256/res),1);for(let i=0,k=0;i<256&&k<res;i+=st,k++)h[i]++}}
+  const lut=[];let sum=0;for(let i=0;i<256;i++){sum+=h[i];lut.push(sat(sum*255/area))}row.push(lut)}luts.push(row)}
+ const out=Q.map((r,y)=>r.map((v,x)=>{const txf=x/tw-.5,tyf=y/th-.5;let tx1=Math.floor(txf),ty1=Math.floor(tyf);const xa=txf-tx1,ya=tyf-ty1;let tx2=tx1+1,ty2=ty1+1;
+  tx1=Math.max(tx1,0);tx2=Math.min(tx2,g-1);ty1=Math.max(ty1,0);ty2=Math.min(ty2,g-1);
+  return sat((luts[ty1][tx1][v]*(1-xa)+luts[ty1][tx2][v]*xa)*(1-ya)+(luts[ty2][tx1][v]*(1-xa)+luts[ty2][tx2][v]*xa)*ya)}));
+ return{out,luts,tw,th,lim}}
+const qOp=seg('qOp',drawQ);
+function qPaint(id,A,grid){const c=$(id),x=c.getContext('2d'),oc=document.createElement('canvas');oc.width=QW;oc.height=QH;const o=oc.getContext('2d'),im=o.createImageData(QW,QH);
+ A.forEach((r,y)=>r.forEach((v,xx)=>{const i=(y*QW+xx)*4;im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=255}));o.putImageData(im,0,0);
+ x.imageSmoothingEnabled=false;x.drawImage(oc,0,0,512,384);const k=4;
+ if(grid){x.strokeStyle='rgba(60,170,255,.9)';x.lineWidth=2;for(let i=1;i<grid.g;i++){x.beginPath();x.moveTo(i*grid.tw*k,0);x.lineTo(i*grid.tw*k,384);x.stroke();x.beginPath();x.moveTo(0,i*grid.th*k);x.lineTo(512,i*grid.th*k);x.stroke()}}
+ const[sy,sx]=qSel;x.strokeStyle='#ff2d6f';x.lineWidth=3;x.strokeRect(sx*k-3,sy*k-3,k+6,k+6)}
+function qHistDraw(id,A,T){const c=$(id).getContext('2d'),W=512,H=190,L=10,R=10,TP=10,B=24,h=qHist(A),N=QW*QH,bins=Array(64).fill(0);h.forEach((n,i)=>bins[i>>2]+=n);const mx=Math.max(...bins);
+ const X=v=>L+v/256*(W-L-R);c.fillStyle='#fff';c.fillRect(0,0,W,H);
+ bins.forEach((n,i)=>{c.fillStyle='#9aa5b8';const hh=n/mx*(H-B-TP);c.fillRect(X(i*4),H-B-hh,X(4)-X(0)-.5,hh)});
+ c.strokeStyle='#d96600';c.lineWidth=2.5;c.beginPath();let s=0;for(let i=0;i<256;i++){s+=h[i];const yy=H-B-s/N*(H-B-TP);i?c.lineTo(X(i+.5),yy):c.moveTo(X(i+.5),yy)}c.stroke();
+ c.fillStyle='#555';c.font='12px sans-serif';c.textAlign='center';[0,64,128,192,255].forEach(v=>c.fillText(v,X(v),H-7));
+ let lo=0,hi=255;while(!h[lo])lo++;while(!h[hi])hi--;c.fillStyle='#1f3864';c.font='bold 13px Sarabun,sans-serif';c.textAlign='left';c.fillText(`ช่วงค่าจริง ${lo}–${hi}`,L+4,TP+12)}
+function drawQ(){const op=qOp(),clip=+$('qClip').value,g=+$('qTile').value;$('qClipv').textContent=clip.toFixed(1);$('qClahe').hidden=op!=='clahe';
+ const h=qHist(Q),N=QW*QH,lut=eqLUT(h,N);let R=Q,C=null;
+ if(op==='eq')R=Q.map(r=>r.map(v=>lut[v]));if(op==='clahe'){C=claheRun(clip,g);R=C.out}
+ qPaint('qA',Q,null);qPaint('qB',R,op==='clahe'&&$('qGrid').checked?{g,tw:C.tw,th:C.th}:null);qHistDraw('qHA',Q);qHistDraw('qHB',R);
+ $('qBcap').textContent=op==='orig'?'ภาพเดิม':op==='eq'?'หลัง equalizeHist':`หลัง CLAHE (clipLimit=${clip.toFixed(1)}, tileGridSize=(${g}, ${g}))`;
+ const[sy,sx]=qSel,v=Q[sy][sx],nv=R[sy][sx];let i0=0;while(!h[i0])i0++;let cdf=0;for(let i=0;i<=v;i++)cdf+=h[i];
+ let info=`pixel (${sx}, ${sy}) · ค่าเดิม = <b>${v}</b> → ค่าใหม่ = <b>${nv}</b>`;
+ if(op==='eq')info+=`<br>จำนวน pixel ที่มีค่า ≤ ${v} (CDF) = ${cdf} จาก ${N}<br>ค่าใหม่ = (${cdf} − ${h[i0]}) ÷ (${N} − ${h[i0]}) × 255 = <b>${nv}</b><br><span class="muted">pixel ที่มืดกว่า ${(cdf/N*100).toFixed(0)}% ของภาพ จะได้ค่าประมาณ ${(cdf/N*100).toFixed(0)}% ของ 255</span>`;
+ if(op==='clahe'){const tx=Math.min(g-1,Math.floor(sx/C.tw)),ty=Math.min(g-1,Math.floor(sy/C.th));info+=`<br>อยู่ใน tile (${tx}, ${ty}) ขนาด ${C.tw}×${C.th} pixel<br>แต่ละ tile ทำ equalize ของตัวเอง โดยตัดแท่ง histogram ที่สูงเกิน ${C.lim} (= clipLimit × ${C.tw*C.th} ÷ 256) แล้วเกลี่ยส่วนเกินให้ทุกค่า<br>ค่าใหม่ผสมจาก tile ใกล้ที่สุด 4 tile เพื่อไม่ให้เห็นรอยต่อ`}
+ if(op==='orig')info+='<br><span class="muted">เลือก equalizeHist หรือ CLAHE เพื่อดูการแปลงค่า</span>';
+ $('qInfo').innerHTML=info;
+ // mapping
+ const m=$('qMap').getContext('2d'),W2=380,H2=250,B2=30,TP2=14,X2=v=>40+v/255*(W2-56),Y2=v=>H2-B2-v/255*(H2-B2-TP2);
+ m.fillStyle='#fff';m.fillRect(0,0,W2,H2);m.strokeStyle='#e3e8f0';m.fillStyle='#555';m.font='12px sans-serif';
+ [0,128,255].forEach(t=>{m.beginPath();m.moveTo(X2(0),Y2(t));m.lineTo(X2(255),Y2(t));m.stroke();m.beginPath();m.moveTo(X2(t),Y2(0));m.lineTo(X2(t),Y2(255));m.stroke();m.textAlign='right';m.fillText(t,X2(0)-6,Y2(t)+4);m.textAlign='center';m.fillText(t,X2(t),H2-12)});
+ m.strokeStyle='#bbb';m.setLineDash([4,4]);m.beginPath();m.moveTo(X2(0),Y2(0));m.lineTo(X2(255),Y2(255));m.stroke();m.setLineDash([]);
+ let L2=null;if(op==='eq')L2=lut;if(op==='clahe'){const tx=Math.min(g-1,Math.floor(sx/C.tw)),ty=Math.min(g-1,Math.floor(sy/C.th));L2=C.luts[ty][tx]}
+ if(L2){m.strokeStyle='#1f3864';m.lineWidth=3;m.beginPath();L2.forEach((o,i)=>i?m.lineTo(X2(i),Y2(o)):m.moveTo(X2(i),Y2(o)));m.stroke();m.lineWidth=1}
+ m.fillStyle='#e0245e';m.beginPath();m.arc(X2(v),Y2(op==='clahe'?L2[v]:nv),6,0,7);m.fill();
+ $('qMapcap').textContent=op==='eq'?'ตารางแปลงค่า (LUT) ของทั้งภาพ: ค่าเดิม → ค่าใหม่':op==='clahe'?'ตารางแปลงค่าของ tile ที่ pixel นี้อยู่ (ค่าจริงผสมกับ tile ข้างเคียง)':'ภาพเดิม: ค่าเดิม = ค่าใหม่ (เส้นประ)';
+ $('code10').innerHTML=`gray = cv2.imread("dark.jpg", 0)\n\n`+(op==='clahe'?`clahe = cv2.createCLAHE(clipLimit=${clip.toFixed(1)}, tileGridSize=(${g}, ${g}))\nresult = clahe.apply(gray)`:`result = cv2.equalizeHist(gray)`)+`\n\nhist = cv2.calcHist([result], [0], None, [256], [0, 256])`;
+ $('qNote').innerHTML=op==='clahe'?'<b>CLAHE</b> แบ่งภาพเป็น tile แล้วปรับ contrast ของแต่ละ tile แยกกัน ส่วนที่มืดและส่วนที่สว่างจึงชัดขึ้นพร้อมกัน · <b>clipLimit</b> มากขึ้น → contrast แรงขึ้นแต่ noise ชัดขึ้นด้วย · <b>tileGridSize</b> มากขึ้น → ปรับละเอียดเฉพาะจุดมากขึ้น':'<b>equalizeHist</b> ใช้ histogram ของทั้งภาพ ยืดค่าที่กองแคบให้กระจายเต็ม 0–255 (เส้น CDF ส้มจะตรงขึ้น) · ข้อจำกัด: ภาพที่มีทั้งส่วนมืดและส่วนสว่าง ส่วนหนึ่งจะชัดขึ้นแต่อีกส่วนอาจสว่างหรือมืดเกินไป → ลอง CLAHE'}
+[['qA'],['qB']].forEach(([id])=>$(id).addEventListener('click',e=>{const r=e.currentTarget.getBoundingClientRect();qSel=[Math.min(QH-1,Math.floor((e.clientY-r.top)/r.height*QH)),Math.min(QW-1,Math.floor((e.clientX-r.left)/r.width*QW))];drawQ()}));
+$('qClip').addEventListener('input',drawQ);$('qTile').onchange=drawQ;$('qGrid').onchange=drawQ;
+drawQ();
+
+/* ---------- Morphology ---------- */
+function mStep(A,k,ero){const a=k>>1,H=A.length,W=A[0].length;return A.map((r,y)=>r.map((_,x)=>{let res=ero?255:0;for(let dy=-a;dy<=k-1-a;dy++)for(let dx=-a;dx<=k-1-a;dx++){const yy=y+dy,xx=x+dx;if(yy<0||xx<0||yy>=H||xx>=W)continue;const n=A[yy][xx];if(ero&&n===0)res=0;if(!ero&&n===255)res=255}return res}))}
+const mRep=(A,k,n,ero)=>{for(let i=0;i<n;i++)A=mStep(A,k,ero);return A};
+const mOp=seg('mOp',drawM);
+function drawM(){const T=+$('mT').value,k=+$('mK').value,n=+$('mIt').value,op=mOp();$('mTv').textContent=T;
+ const S=G.map(r=>r.map(v=>v>T?255:0));
+ const R=op==='erode'?mRep(S,k,n,true):op==='dilate'?mRep(S,k,n,false):op==='open'?mRep(mRep(S,k,n,true),k,n,false):mRep(mRep(S,k,n,false),k,n,true);
+ const cell=(v,ch,y,x)=>`<div class="${ch?'chg':''}" style="background:${v?'#fff':'#000'};color:${v?'#000':'#888'};border:1px solid #445">${v}</div>`;
+ $('mS').style.gridTemplateColumns=$('mR').style.gridTemplateColumns=`repeat(${TW},minmax(0,1fr))`;
+ $('mS').innerHTML=S.flatMap((r,y)=>r.map((v,x)=>cell(v,0,y,x))).join('');
+ $('mR').innerHTML=R.flatMap((r,y)=>r.map((v,x)=>cell(v,v!==S[y][x],y,x))).join('');
+ const cnt=A=>A.flat().filter(v=>v).length;
+ $('mScap').textContent=`result (threshold) · ขาว ${cnt(S)} pixel`;
+ const nm={erode:'erosion',dilate:'dilation',open:'opening',close:'closing'}[op];
+ $('mRcap').textContent=`${nm} · ขาว ${cnt(R)} pixel`;
+ const a=k>>1;$('mKer').style.gridTemplateColumns=`repeat(${k},auto)`;
+ $('mKer').innerHTML=[...Array(k*k)].map((_,i)=>`<div style="${(i/k|0)===a&&i%k===a?'background:#ff9b45;color:#14213d':''}">1</div>`).join('');
+ const call={erode:`cv2.erode(result, kernel, iterations=${n})`,dilate:`cv2.dilate(result, kernel, iterations=${n})`,open:`cv2.morphologyEx(result, cv2.MORPH_OPEN, kernel, iterations=${n})`,close:`cv2.morphologyEx(result, cv2.MORPH_CLOSE, kernel, iterations=${n})`}[op];
+ const cm={erode:'กัดกร่อนบริเวณสีขาวให้บางลง (ลบจุด noise ขาวเล็ก ๆ)',dilate:'ขยายบริเวณสีขาวให้หนาขึ้น (เติมช่องว่างเล็ก ๆ)',open:'Erosion ก่อน แล้วค่อย Dilation (ลบ noise แต่คงขนาดวัตถุ)',close:'Dilation ก่อน แล้วค่อย Erosion (อุดรูในวัตถุ)'}[op];
+ $('code4').innerHTML=`ret, result = cv2.threshold(gray, ${T}, 255, cv2.THRESH_BINARY)\nkernel = np.ones((${k}, ${k}), np.uint8)\n\n<span class="c"># ${cm}</span>\n${nm} = ${call}`;
+ $('mNote').innerHTML=(op==='erode'?'Erosion: pixel ขาวจะอยู่รอดเมื่อทุกช่องที่ kernel ครอบเป็นขาว':op==='dilate'?'Dilation: ถ้ามีช่องขาวอย่างน้อย 1 ช่องในที่ kernel ครอบ pixel นั้นจะเป็นขาว':op==='open'?`Opening = Erosion ${n} รอบ แล้ว Dilation ${n} รอบ`:`Closing = Dilation ${n} รอบ แล้ว Erosion ${n} รอบ`)+
+ ` · iterations=${n} คือทำซ้ำ ${n} รอบ`+(k===2?'<br>kernel 2×2 ไม่มีจุดกึ่งกลาง OpenCV ใช้ช่องขวาล่าง (ส้ม) เป็นจุดอ้างอิง ผลจึงเอียงไปทางซ้ายบนเล็กน้อย':'')}
+$('mT').addEventListener('input',drawM);$('mK').onchange=drawM;$('mIt').onchange=drawM;drawM();
+
+/* ---------- Edge ---------- */
+const EW=16,EH=12,E=[];
+{let s=19;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+ for(let y=0;y<EH;y++){const row=[];for(let x=0;x<EW;x++){let v=40;if(x>=2&&x<=6&&y>=2&&y<=8)v=200;if(x>=10&&x<=13&&y>=3&&y<=9)v=62;row.push(sat(v+(r()-.5)*8))}E.push(row)}}
+const KX=[[-1,0,1],[-2,0,2],[-1,0,1]],KY=[[-1,-2,-1],[0,0,0],[1,2,1]],KL=[[0,1,0],[1,-4,1],[0,1,0]];
+const ehood=(y,x)=>[-1,0,1].map(a=>[-1,0,1].map(b=>E[rf(y+a,EH)][rf(x+b,EW)]));
+const econv=(y,x,K)=>{const m=ehood(y,x);let s=0;for(let a=0;a<3;a++)for(let b=0;b<3;b++)s+=m[a][b]*K[a][b];return s};
+const eOp=seg('eOp',drawE);let eSel=[5,2];
+function cannyMap(){let t1=+$('eT1').value,t2=+$('eT2').value;if(t1>t2)[t1,t2]=[t2,t1];
+ const gx=E.map((r,y)=>r.map((_,x)=>econv(y,x,KX))),gy=E.map((r,y)=>r.map((_,x)=>econv(y,x,KY))),mag=gx.map((r,y)=>r.map((v,x)=>Math.abs(v)+Math.abs(gy[y][x])));
+ const M=(y,x)=>y<0||x<0||y>=EH||x>=EW?0:mag[y][x];
+ const nb=(y,x)=>{let ang=Math.atan2(gy[y][x],gx[y][x])*180/Math.PI;if(ang<0)ang+=180;
+  return ang<22.5||ang>=157.5?[[y,x-1],[y,x+1],'ซ้าย-ขวา']:ang<67.5?[[y-1,x-1],[y+1,x+1],'ทแยง ↘']:ang<112.5?[[y-1,x],[y+1,x],'บน-ล่าง']:[[y-1,x+1],[y+1,x-1],'ทแยง ↙']};
+ const keep=mag.map((r,y)=>r.map((m,x)=>{const[a,b]=nb(y,x);return m>t1&&m>M(...a)&&m>=M(...b)}));
+ const edge=mag.map(r=>r.map(()=>0)),q=[];
+ mag.forEach((r,y)=>r.forEach((m,x)=>{if(keep[y][x]&&m>t2){edge[y][x]=255;q.push([y,x])}}));
+ while(q.length){const[y,x]=q.pop();for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const yy=y+a,xx=x+b;if(yy<0||xx<0||yy>=EH||xx>=EW||edge[yy][xx])continue;if(keep[yy][xx]){edge[yy][xx]=255;q.push([yy,xx])}}}
+ return{gx,gy,mag,keep,edge,nb,t1,t2}}
+function eVal(op,dd,y,x){const f=K=>{const v=econv(y,x,K);return dd==='u8'?sat(v):Math.min(255,Math.abs(v))};
+ return op==='sx'?f(KX):op==='sy'?f(KY):op==='sxy'?(f(KX)|f(KY)):f(KL)}
+function drawE(){const op=eOp(),dd=$('eDd').value,[sy,sx]=eSel,isC=op==='canny';$('eCanny').hidden=!isC;$('eDdRow').hidden=isC;
+ $('eT1v').textContent=$('eT1').value;$('eT2v').textContent=$('eT2').value;
+ $('eI').style.gridTemplateColumns=$('eO').style.gridTemplateColumns=`repeat(${EW},minmax(0,1fr))`;
+ $('eI').innerHTML=E.flatMap((r,y)=>r.map((v,x)=>gc(v,(y===sy&&x===sx?'sel':Math.abs(y-sy)<=1&&Math.abs(x-sx)<=1?'nb':''),y,x))).join('');
+ let C=null;if(isC)C=cannyMap();
+ $('eO').innerHTML=E.flatMap((r,y)=>r.map((_,x)=>{if(!isC)return gc(eVal(op,dd,y,x),y===sy&&x===sx?'sel':'',y,x);
+  const e=C.edge[y][x],wk=C.keep[y][x]&&C.mag[y][x]<=C.t2;return gc(e,(y===sy&&x===sx?'sel ':'')+(wk?(e?'wk':'wd'):''),y,x)})).join('');
+ const names={sx:'Sobel X',sy:'Sobel Y',sxy:'Sobel XY',lap:'Laplacian',canny:'Canny'};$('eOcap').textContent='หลัง '+names[op]+(isC?' · กรอบเขียว = ขอบอ่อนที่เก็บไว้ · กรอบส้มประ = ขอบอ่อนที่ถูกทิ้ง':'');
+ const m=ehood(sy,sx),mg=(arr,w)=>`<div class="mini ${w?'w':''}" style="grid-template-columns:repeat(3,auto)">${arr.flat().map(v=>w?`<div>${v}</div>`:`<div style="background:rgb(${v},${v},${v});color:${v>120?'#000':'#fff'}">${v}</div>`).join('')}</div>`;
+ const box=(t,a,w)=>`<div><div class="muted">${t}</div>${mg(a,w)}</div>`;
+ let det=box(`ค่ารอบ pixel (${sx}, ${sy})`,m),calc='';
+ const fin=v=>dd==='u8'?(v<0?`${v} → ติดลบถูกตัดเป็น <b>0</b>`:v>255?`${v} → เกิน 255 ถูกตัดเป็น <b>255</b>`:`<b>${v}</b>`):`|${v}| = ${Math.abs(v)}`+(Math.abs(v)>255?` → <b>255</b>`:` → <b>${Math.abs(v)}</b>`);
+ if(op==='sx'||op==='sxy'){det+=box('kernel X',KX,1);const v=econv(sy,sx,KX);calc+=`gx = Σ(ค่า × kernel X) = ${v} → ${fin(v)}<br>`}
+ if(op==='sy'||op==='sxy'){det+=box('kernel Y',KY,1);const v=econv(sy,sx,KY);calc+=`gy = Σ(ค่า × kernel Y) = ${v} → ${fin(v)}<br>`}
+ if(op==='sxy')calc+=`SobelXY = SobelX | SobelY = <b>${eVal('sxy',dd,sy,sx)}</b>`;
+ if(op==='lap'){det+=box('kernel Laplacian',KL,1);const v=econv(sy,sx,KL);calc=`Σ(ค่า × kernel) = ${v} → ${fin(v)}`}
+ if(isC){det+=box('kernel X',KX,1)+box('kernel Y',KY,1);const gx=C.gx[sy][sx],gy=C.gy[sy][sx],mg2=C.mag[sy][sx],[a,b,dir]=C.nb(sy,sx),M=(y,x)=>y<0||x<0||y>=EH||x>=EW?0:C.mag[y][x];
+  const cat=mg2>C.t2?'ขอบแน่นอน (> Threshold2)':mg2>C.t1?'ขอบอ่อน (อยู่ระหว่าง Threshold1–2)':'ไม่ใช่ขอบ (≤ Threshold1)';
+  calc=`gx = ${gx} · gy = ${gy} · ความแรงขอบ = |gx| + |gy| = <b>${mg2}</b> → ${cat}<br>เทียบเพื่อนบ้านแนว${dir}: ${M(...a)}, ${M(...b)} → ${C.keep[sy][sx]?'เป็นค่าสูงสุด เก็บไว้':mg2>C.t1?'ไม่ใช่ค่าสูงสุด ตัดทิ้งเพื่อให้เส้นบาง':'–'}<br>ผลสุดท้าย = <b>${C.edge[sy][sx]}</b>`}
+ $('eDet').innerHTML=det;$('eCalc').innerHTML=calc;
+ const S=(n,a,b)=>dd==='u8'?`${n} = cv2.Sobel(img, -1, ${a}, ${b})`:`${n.toLowerCase()} = cv2.Sobel(img, cv2.CV_64F, ${a}, ${b})\n${n} = cv2.convertScaleAbs(${n.toLowerCase()})`;
+ $('code8').innerHTML=op==='sx'?S('SobelX',1,0):op==='sy'?S('SobelY',0,1):op==='sxy'?S('SobelX',1,0)+'\n'+S('SobelY',0,1)+'\nSobelXY = cv2.bitwise_or(SobelX, SobelY)':op==='lap'?(dd==='u8'?'lap = cv2.Laplacian(img, -1)':'lap = cv2.Laplacian(img, cv2.CV_64F)\nlap = cv2.convertScaleAbs(lap)'):`canny = cv2.Canny(img, ${$('eT1').value}, ${$('eT2').value})   <span class="c"># Threshold1, Threshold2</span>`;
+ $('eNote').innerHTML={sx:dd==='u8'?'ขอบซ้ายของสี่เหลี่ยม (มืด → สว่าง) ได้ค่าบวก จึงเป็นสีขาว แต่ขอบขวา (สว่าง → มืด) ได้ค่าติดลบ แล้วถูกตัดเป็น 0 จึงหายไป · ลองเปลี่ยน ddepth เป็น CV_64F':'ใช้ค่าสัมบูรณ์ ขอบซ้ายและขวาจึงแสดงครบ · Sobel X หาขอบแนวตั้ง',
+  sy:dd==='u8'?'ขอบบน (มืด → สว่าง) ได้ค่าบวก แต่ขอบล่างติดลบ ถูกตัดเป็น 0 · ลองเปลี่ยน ddepth เป็น CV_64F':'ขอบบนและล่างแสดงครบ · Sobel Y หาขอบแนวนอน',
+  sxy:'รวมขอบแนวตั้งและแนวนอนด้วย bitwise_or'+(dd==='u8'?' · ด้วย ddepth -1 ยังขาดขอบด้านขวาและด้านล่าง':''),
+  lap:'Laplacian ใช้ kernel เดียวหาขอบทุกทิศทาง แต่ไวต่อ noise'+(dd==='u8'?' · ด้วย ddepth -1 จะเห็นเฉพาะฝั่งที่มืดกว่าของขอบ':''),
+  canny:'ความแรงขอบ &gt; Threshold2 = ขอบแน่นอน · อยู่ระหว่าง Threshold1–2 = ขอบอ่อน จะเก็บไว้เฉพาะที่ต่อกับขอบแน่นอน · เส้นถูกทำให้บางเหลือ 1 pixel · สี่เหลี่ยมจางมีความแรงขอบประมาณ 90 ลองลด Threshold2 ให้ต่ำกว่านั้น'}[op]}
+$('eDd').onchange=drawE;['eT1','eT2'].forEach(i=>$(i).addEventListener('input',drawE));
+[$('eI'),$('eO')].forEach(el=>el.addEventListener('click',e=>{const d=e.target.dataset;if(d.y===undefined)return;eSel=[+d.y,+d.x];drawE()}));
+drawE();
+
+/* ---------- Contour ---------- */
+const CW=16,CHh=12,CS=40;let Cg=[];
+function preset(n){Cg=[...Array(CHh)].map(()=>Array(CW).fill(0));
+ const disk=(cx,cy,r)=>{for(let y=0;y<CHh;y++)for(let x=0;x<CW;x++)if((x-cx)**2+(y-cy)**2<=r*r)Cg[y][x]=1};
+ if(n===1){disk(3,3,2.3);disk(10,3,1.9);disk(4,8.5,1.6);disk(11.5,8.5,2.2);Cg[1][14]=1;Cg[10][8]=1;Cg[11][8]=1}
+ if(n===2){disk(5,6,4.3);for(let y=0;y<CHh;y++)for(let x=0;x<CW;x++)if((x-5)**2+(y-6)**2<=2.1)Cg[y][x]=0;disk(13,3,1.5);Cg[10][13]=1}
+ drawC()}
+const D8=[[-1,0],[-1,-1],[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1]];
+function labels(val,conn){const L=[...Array(CHh)].map(()=>Array(CW).fill(0));let id=0;const nbr=conn===8?D8:[[1,0],[-1,0],[0,1],[0,-1]];
+ for(let y=0;y<CHh;y++)for(let x=0;x<CW;x++)if(Cg[y][x]===val&&!L[y][x]){id++;const q=[[x,y]];L[y][x]=id;while(q.length){const[cx,cy]=q.pop();for(const[dx,dy]of nbr){const nx=cx+dx,ny=cy+dy;if(nx>=0&&ny>=0&&nx<CW&&ny<CHh&&Cg[ny][nx]===val&&!L[ny][nx]){L[ny][nx]=id;q.push([nx,ny])}}}}
+ return[L,id]}
+function trace(L,id,sx,sy){const inC=(x,y)=>x>=0&&y>=0&&x<CW&&y<CHh&&L[y][x]===id,pts=[[sx,sy]];let cx=sx,cy=sy,b=0;
+ for(let g=0;g<4*CW*CHh;g++){let f=-1;for(let i=1;i<=8;i++){const d=(b+i)%8;if(inC(cx+D8[d][0],cy+D8[d][1])){f=d;break}}if(f<0)break;
+  const nx=cx+D8[f][0],ny=cy+D8[f][1];if(cx===sx&&cy===sy&&pts.length>1&&nx===pts[1][0]&&ny===pts[1][1])break;
+  const pd=(f+7)%8,px=cx+D8[pd][0],py=cy+D8[pd][1];b=Math.max(0,D8.findIndex(d=>d[0]===px-nx&&d[1]===py-ny));
+  cx=nx;cy=ny;if(!(cx===sx&&cy===sy))pts.push([cx,cy])}
+ return pts}
+const shoelace=p=>{let s=0;for(let i=0;i<p.length;i++){const[a,b]=p[i],[c,d]=p[(i+1)%p.length];s+=a*d-b*c}return Math.abs(s)/2};
+function drawC(){const mode=$('cMode').value,mn=+$('cMin').value;$('cMinv').textContent=mn;
+ const[L,n]=labels(1,8),list=[];
+ for(let id=1;id<=n;id++){let sx=-1,sy=-1,x0=99,y0=99,x1=-1,y1=-1;for(let y=0;y<CHh;y++)for(let x=0;x<CW;x++)if(L[y][x]===id){if(sx<0){sx=x;sy=y}x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)}
+  const p=trace(L,id,sx,sy);list.push({type:'ขอบนอก',pts:p,area:shoelace(p),rect:[x0,y0,x1-x0+1,y1-y0+1]})}
+ const holes=[];if(mode==='TREE'){const[BL,bn]=labels(0,4);for(let id=1;id<=bn;id++){let edge=false;const cells=[];for(let y=0;y<CHh;y++)for(let x=0;x<CW;x++)if(BL[y][x]===id){cells.push([x,y]);if(x===0||y===0||x===CW-1||y===CHh-1)edge=true}
+  if(!edge){const ring=new Set();cells.forEach(([x,y])=>D8.forEach(([dx,dy])=>{const nx=x+dx,ny=y+dy;if(Cg[ny]&&Cg[ny][nx])ring.add(nx+','+ny)}));holes.push({type:'ขอบใน (รู)',ring:[...ring].map(s=>s.split(',').map(Number)),cells,rect:null})}}}
+ const all=list.concat(holes);
+ const c=$('cC').getContext('2d');c.fillStyle='#111';c.fillRect(0,0,640,480);
+ for(let y=0;y<CHh;y++)for(let x=0;x<CW;x++){c.fillStyle=Cg[y][x]?'#fff':'#111';c.fillRect(x*CS,y*CS,CS,CS)}
+ c.strokeStyle='#3a3f4b';c.lineWidth=1;for(let i=0;i<=CW;i++){c.beginPath();c.moveTo(i*CS,0);c.lineTo(i*CS,480);c.stroke()}for(let i=0;i<=CHh;i++){c.beginPath();c.moveTo(0,i*CS);c.lineTo(640,i*CS);c.stroke()}
+ holes.forEach(h=>{c.strokeStyle='#ff9b45';c.lineWidth=4;h.ring.forEach(([x,y])=>c.strokeRect(x*CS+4,y*CS+4,CS-8,CS-8))});
+ let k=0;list.forEach((o,i)=>{const ok=o.area>mn;o.ok=ok;const col=ok?'#22c55e':'#e0245e';
+  c.strokeStyle=col;c.fillStyle=col;c.lineWidth=5;c.beginPath();o.pts.forEach(([x,y],j)=>{const X=x*CS+CS/2,Y=y*CS+CS/2;j?c.lineTo(X,Y):c.moveTo(X,Y)});c.closePath();c.stroke();
+  o.pts.forEach(([x,y])=>{c.beginPath();c.arc(x*CS+CS/2,y*CS+CS/2,4,0,7);c.fill()});
+  if(ok){k++;const[x,y,w,h]=o.rect;c.strokeStyle='#4d9bff';c.lineWidth=2;c.setLineDash([6,4]);c.strokeRect(x*CS+2,y*CS+2,w*CS-4,h*CS-4);c.setLineDash([])}
+  c.font='bold 16px sans-serif';c.fillStyle='#ffd23f';c.fillText('#'+(i+1),o.rect[0]*CS+4,o.rect[1]*CS+17)});
+ holes.forEach(h=>h.ok=true);
+ $('cCount').innerHTML=`len(contours) = ${all.length} · ผ่านการกรอง = <span style="color:var(--grn)">${k}</span> วัตถุ`;
+ $('cTab').innerHTML=all.map((o,i)=>`<tr class="${o.ok?'':'out'}"><td>${i+1}</td><td style="font-family:Sarabun">${o.type}</td><td>${o.pts?o.pts.length:'–'}</td><td>${o.pts?o.area:'–'}</td><td>${o.rect?`(${o.rect.join(', ')})`:'–'}</td></tr>`).join('');
+ $('code9').innerHTML=`contours, hierarchy = cv2.findContours(th, cv2.RETR_${mode}, cv2.CHAIN_APPROX_NONE)\nprint(len(contours))   <span class="c"># ${all.length}</span>\n\ncount = 0\nfor c in contours:\n    if cv2.contourArea(c) &gt; ${mn}:   <span class="c"># กรอง noise</span>\n        x, y, w, h = cv2.boundingRect(c)\n        cv2.rectangle(img, (x, y), (x + w, y + h), (255, 0, 0), 1)\n        count += 1\nprint(count)   <span class="c"># ${k}</span>\ncv2.drawContours(img, contours, -1, (0, 255, 0), 2)`}
+{const cv2=$('cC');let pv=1;const cellAt=e=>{const r=cv2.getBoundingClientRect();return[Math.floor((e.clientX-r.left)/r.width*CW),Math.floor((e.clientY-r.top)/r.height*CHh)]};
+ const set=e=>{const[x,y]=cellAt(e);if(x<0||y<0||x>=CW||y>=CHh||Cg[y][x]===pv)return;Cg[y][x]=pv;drawC()};
+ cv2.addEventListener('pointerdown',e=>{const[x,y]=cellAt(e);if(x<0||y<0||x>=CW||y>=CHh)return;cv2.setPointerCapture(e.pointerId);pv=Cg[y][x]?0:1;set(e)});
+ cv2.addEventListener('pointermove',e=>{if(e.buttons)set(e)})}
+$('cP1').onclick=()=>preset(1);$('cP2').onclick=()=>preset(2);$('cP3').onclick=()=>preset(0);$('cMode').onchange=drawC;$('cMin').addEventListener('input',drawC);
+preset(1);
+
+/* ---------- Filtering ---------- */
+const FW=16,FH=12;let F=[],fSel=[5,4],fs=3;
+const frnd=()=>(fs=(fs*16807)%2147483647)/2147483647;
+function makeF(){F=[];for(let y=0;y<FH;y++){const r=[];for(let x=0;x<FW;x++){let v=50+x*4;if(x>=5&&x<=11&&y>=3&&y<=8)v=190;v+=(frnd()-.5)*24;if(frnd()<.09)v=frnd()<.5?0:255;r.push(Math.max(0,Math.min(255,Math.round(v))))}F.push(r)}}
+const GV={3:[1,2,1],5:[1,4,6,4,1],7:[2,7,14,18,14,7,2]};
+const cl=(i,n)=>i<0?0:i>=n?n-1:i;
+function r101(i,n){while(i<0||i>=n){if(i<0)i=-i;if(i>=n)i=2*n-2-i}return i}
+function fK(){return $('fType').value==='sharp'?3:+$('fK').value}
+function hood(y,x,k){const h=k>>1,t=$('fType').value,m=[];for(let a=-h;a<=h;a++){const r=[];for(let b=-h;b<=h;b++){const yy=t==='median'?cl(y+a,FH):r101(y+a,FH),xx=t==='median'?cl(x+b,FW):r101(x+b,FW);r.push(F[yy][xx])}m.push(r)}return m}
+function weights(k){const t=$('fType').value;if(t==='mean')return{w:[...Array(k)].map(()=>Array(k).fill(1)),d:k*k};
+ if(t==='gauss'){const g=GV[k],s=g.reduce((p,q)=>p+q,0);return{w:g.map(a=>g.map(b=>a*b)),d:s*s}}
+ if(t==='sharp')return{w:[[0,-1,0],[-1,5,-1],[0,-1,0]],d:1};return null}
+function fAt(y,x){const k=fK(),m=hood(y,x,k),t=$('fType').value;
+ if(t==='median'){const s=m.flat().sort((p,q)=>p-q);return s[s.length>>1]}
+ const W=weights(k);let S=0;for(let a=0;a<k;a++)for(let b=0;b<k;b++)S+=m[a][b]*W.w[a][b];return Math.max(0,Math.min(255,Math.round(S/W.d)))}
+const gcell=(v,cls)=>`<div class="${cls}" style="background:rgb(${v},${v},${v});color:${v>120?'#000':'#fff'}">${v}</div>`;
+function drawF(){const k=fK(),h=k>>1,[sy,sx]=fSel,t=$('fType').value;$('fK').disabled=t==='sharp';
+ $('fI').style.gridTemplateColumns=$('fO').style.gridTemplateColumns=`repeat(${FW},minmax(0,1fr))`;
+ $('fI').innerHTML=F.flatMap((r,y)=>r.map((v,x)=>gcell(v,(y===sy&&x===sx?'cen':Math.abs(y-sy)<=h&&Math.abs(x-sx)<=h?'nb':'')).replace('<div ',`<div data-y="${y}" data-x="${x}" `))).join('');
+ $('fO').innerHTML=F.flatMap((r,y)=>r.map((_,x)=>gcell(fAt(y,x),y===sy&&x===sx?'cen':'').replace('<div ',`<div data-y="${y}" data-x="${x}" `))).join('');
+ const m=hood(sy,sx,k),res=fAt(sy,sx);
+ const mg=(arr,cls)=>`<div class="mini ${cls}" style="grid-template-columns:repeat(${arr[0].length},auto)">${arr.flat().map(v=>cls?`<div>${v}</div>`:gcell(v,'')).join('')}</div>`;
+ let det=`<div><div class="muted">ค่ารอบ pixel (${sx}, ${sy}) ขนาด ${k}×${k}</div>${mg(m,'')}</div>`,calc='',note='';
+ const W=weights(k);
+ if(W)det+=`<div class="op" style="align-self:center">×</div><div><div class="muted">น้ำหนัก${W.d>1?` (÷ ${W.d})`:''}</div>${mg(W.w,'w')}</div>`;
+ if(t==='mean'){const S=m.flat().reduce((p,q)=>p+q,0);calc=`ผลรวม ${k*k} ค่า = ${S} → ${S} ÷ ${k*k} = ${(S/(k*k)).toFixed(1)} → <b>${res}</b>`;note='Mean เฉลี่ยทุกค่าเท่ากัน จุด noise 0 หรือ 255 จึงถูกเกลี่ยเป็นรอยจาง ๆ แต่ไม่หายไป และขอบภาพเบลอ'}
+ if(t==='gauss'){let S=0;m.forEach((r,a)=>r.forEach((v,b)=>S+=v*W.w[a][b]));calc=`Σ(ค่า × น้ำหนัก) = ${S} → ${S} ÷ ${W.d} = ${(S/W.d).toFixed(1)} → <b>${res}</b>`;note='Gaussian ให้น้ำหนักตรงกลางมากที่สุด ภาพจึงเบลอนุ่มกว่า Mean และขอบคมกว่าเล็กน้อย'}
+ if(t==='median'){const s=m.flat().sort((p,q)=>p-q),mid=s.length>>1;det=`<div><div class="muted">ค่ารอบ pixel (${sx}, ${sy}) ขนาด ${k}×${k}</div>${mg(m,'')}</div><div style="flex:1;min-width:220px"><div class="muted">เรียงจากน้อยไปมาก แล้วเลือกตัวกลาง</div><div class="sorted">${s.map((v,i)=>`<span class="${i===mid?'mid':''}">${v}</span>`).join('')}</div></div>`;calc=`ตัวกลาง (ลำดับที่ ${mid+1} จาก ${s.length}) = <b>${res}</b>`;note='Median เลือกค่าตรงกลาง ค่าโดด ๆ อย่าง 0 หรือ 255 จะไปอยู่ปลายแถวและถูกตัดทิ้ง จึงกำจัด salt &amp; pepper ได้ดีที่สุด'}
+ if(t==='sharp'){const c=m[1][1],n=m[0][1]+m[1][0]+m[1][2]+m[2][1];calc=`5×${c} − (${m[0][1]} + ${m[1][0]} + ${m[1][2]} + ${m[2][1]}) = ${5*c-n} → ตัดให้อยู่ใน 0–255 → <b>${res}</b>`;note='Sharpen ขยายความต่างระหว่าง pixel กับเพื่อนบ้าน ขอบจึงคมขึ้น แต่ noise ก็ชัดขึ้นด้วย จึงควรลด noise ก่อน'}
+ $('fDet').innerHTML=det;$('fCalc').innerHTML=calc;$('fNote').innerHTML=note;$('fOcap').textContent='หลัง '+$('fType').selectedOptions[0].text;
+ const code={mean:`result = cv2.blur(img, (${k}, ${k}))`,gauss:`result = cv2.GaussianBlur(img, (${k}, ${k}), 0)   <span class="c"># 0 = คำนวณ sigma จากขนาด kernel</span>`,median:`result = cv2.medianBlur(img, ${k})   <span class="c"># ใส่เลขคี่ตัวเดียว</span>`,sharp:`kernel = np.array([[0, -1, 0], [-1, 5, -1], [0, -1, 0]])\nresult = cv2.filter2D(img, -1, kernel)`}[t];
+ $('code5').innerHTML=code}
+function fPick(e){const d=e.target.dataset;if(d.y===undefined)return;fSel=[+d.y,+d.x];drawF()}
+$('fI').addEventListener('click',fPick);$('fO').addEventListener('click',fPick);
+$('fType').onchange=drawF;$('fK').onchange=drawF;$('fNoise').onclick=()=>{fs=Math.floor(Math.random()*1e6)+1;makeF();drawF()};
+makeF();drawF();
+
+/* ---------- Adaptive threshold ---------- */
+const AW=64,AH=36,SC=8,A=[];let aSel=[20,52];
+{const oc=document.createElement('canvas');oc.width=AW;oc.height=AH;const o=oc.getContext('2d');o.fillStyle='#000';o.fillRect(0,0,AW,AH);o.fillStyle='#fff';o.font='bold 17px Arial,sans-serif';o.textAlign='center';o.textBaseline='middle';o.fillText('OpenCV',AW/2,AH/2+1);
+ const d=o.getImageData(0,0,AW,AH).data;let s=5;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+ for(let y=0;y<AH;y++){const row=[];for(let x=0;x<AW;x++){const al=d[(y*AW+x)*4]/255,v=215*(1-al)+55*al;const L=1-.72*Math.min(1,x/AW*.85+y/AH*.35);row.push(Math.max(0,Math.min(255,Math.round(v*L+(r()-.5)*12))))}A.push(row)}}
+function gk(b){if(b===3)return[.25,.5,.25];if(b===5)return[.0625,.25,.375,.25,.0625];if(b===7)return[.03125,.109375,.21875,.28125,.21875,.109375,.03125];
+ const sg=.3*((b-1)*.5-1)+.8,h=b>>1,g=[...Array(b)].map((_,i)=>Math.exp(-((i-h)**2)/(2*sg*sg))),t=g.reduce((p,q)=>p+q,0);return g.map(v=>v/t)}
+function localMean(){const b=+$('aB').value,h=b>>1,w=$('aM').value==='mean'?Array(b).fill(1/b):gk(b);
+ const tmp=A.map((r,y)=>r.map((_,x)=>{let s=0;for(let i=0;i<b;i++)s+=w[i]*A[y][cl(x+i-h,AW)];return s}));
+ return A.map((r,y)=>r.map((_,x)=>{let s=0;for(let i=0;i<b;i++)s+=w[i]*tmp[cl(y+i-h,AH)][x];return Math.round(s)}))}
+const actx=id=>{const c=$(id);c.width=AW*SC;c.height=AH*SC;return c.getContext('2d')};
+const cO=actx('aOrig'),cG=actx('aGlob'),cA=actx('aAdp'),cP=$('prof').getContext('2d');
+function paintImg(ctx,f){for(let y=0;y<AH;y++)for(let x=0;x<AW;x++){const v=f(y,x);ctx.fillStyle=`rgb(${v},${v},${v})`;ctx.fillRect(x*SC,y*SC,SC,SC)}}
+function mark(ctx,b){const[y,x]=aSel;ctx.lineWidth=3;if(b){const h=b>>1;ctx.strokeStyle='#ff7a00';ctx.strokeRect((x-h)*SC+1.5,(y-h)*SC+1.5,b*SC-3,b*SC-3)}ctx.strokeStyle='#e0245e';ctx.strokeRect(x*SC,y*SC,SC,SC);ctx.strokeStyle='rgba(224,36,94,.35)';ctx.lineWidth=1;ctx.strokeRect(0,y*SC,AW*SC,SC)}
+function drawA(){const b=+$('aB').value,C=+$('aC').value,M=localMean(),meth=$('aM').value;$('aBv').textContent=b;$('aCv').textContent=C;
+ paintImg(cO,(y,x)=>A[y][x]);paintImg(cG,(y,x)=>A[y][x]>127?255:0);paintImg(cA,(y,x)=>A[y][x]>M[y][x]-C?255:0);
+ mark(cO,b);mark(cG,0);mark(cA,0);
+ const[y,x]=aSel,v=A[y][x],m=M[y][x],T=m-C,ok=v>T;$('aRow').textContent=y;
+ $('aInfo').innerHTML=`pixel (x, y) = (${x}, ${y}) · ค่า = <b>${v}</b><br>${meth==='mean'?'ค่าเฉลี่ย':'ค่าเฉลี่ยแบบ Gaussian'} ใน block ${b}×${b} = <b>${m}</b><br>T = ${m} − C(${C}) = <b>${T}</b><br>Adaptive: ${v} &gt; ${T} ? → <span class="${ok?'ok':'ng'}">${ok?'ใช่ → 255 (ขาว)':'ไม่ → 0 (ดำ)'}</span><br>Global: ${v} &gt; 127 ? → <span class="${v>127?'ok':'ng'}">${v>127?'255 (ขาว)':'0 (ดำ)'}</span>`;
+ const P=cP,PW=900,PH=220,px=i=>20+i*(PW-40)/(AW-1),py=v=>PH-14-v*(PH-28)/255;
+ P.fillStyle='#fff';P.fillRect(0,0,PW,PH);P.strokeStyle='#e3e8f0';P.lineWidth=1;[0,64,128,192,255].forEach(g=>{P.beginPath();P.moveTo(20,py(g));P.lineTo(PW-20,py(g));P.stroke()});
+ const line=(f,c,w,dash)=>{P.strokeStyle=c;P.lineWidth=w;P.setLineDash(dash||[]);P.beginPath();for(let i=0;i<AW;i++){const yy=py(f(i));i?P.lineTo(px(i),yy):P.moveTo(px(i),yy)}P.stroke();P.setLineDash([])};
+ line(i=>A[y][i],'#555',2);line(()=>127,'#3c78d8',2,[6,5]);line(i=>M[y][i]-C,'#d96600',3);
+ P.fillStyle='#e0245e';P.beginPath();P.arc(px(x),py(v),6,0,7);P.fill();
+ $('code6').innerHTML=`gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)\nth = cv2.adaptiveThreshold(gray, 255,\n        cv2.ADAPTIVE_THRESH_${meth==='mean'?'MEAN':'GAUSSIAN'}_C, cv2.THRESH_BINARY,\n        ${b}, ${C})   <span class="c"># blockSize, C</span>`}
+['aOrig','aGlob','aAdp'].forEach(id=>$(id).addEventListener('click',e=>{const r=e.currentTarget.getBoundingClientRect();aSel=[Math.min(AH-1,Math.floor((e.clientY-r.top)/r.height*AH)),Math.min(AW-1,Math.floor((e.clientX-r.left)/r.width*AW))];drawA()}));
+['aB','aC'].forEach(id=>$(id).addEventListener('input',drawA));$('aM').onchange=drawA;
+document.querySelectorAll('.apre').forEach(bt=>bt.onclick=()=>{$('aB').value=bt.dataset.b;$('aC').value=bt.dataset.c;drawA()});
+drawA();
+route();setLabels();
+}
+</script>
+</body>
+</html>
