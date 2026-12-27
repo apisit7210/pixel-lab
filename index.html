@@ -176,26 +176,43 @@ pre .c{color:#7fd38a}pre .s{color:#ffb86b}
 #gO div.cur{background:#b7f07a;color:#14213d;border-color:var(--grn)}
 .op{font-size:30px;color:var(--mute)}
 .cap{text-align:center;font-weight:700;margin-top:4px}
+.ksteps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.ksteps div{background:var(--bg);border-radius:10px;padding:8px 10px;font-size:15px;border:2px solid transparent}
+.ksteps b{display:block;font-size:16px}
+.ksteps .s1{border-color:#e53935}.ksteps .s2{border-color:var(--blue)}.ksteps .s3{border-color:var(--grn)}
+@media(max-width:700px){.ksteps{grid-template-columns:1fr}}
+#gP div{width:clamp(46px,7vw,70px);font-size:13px}
+#gP div.z{opacity:.35}
+#gK input{width:clamp(30px,5vw,44px);aspect-ratio:1;text-align:center;border:1px solid var(--blue);border-radius:6px;font:600 15px "JetBrains Mono",monospace;background:light-dark(#e7ecfb,#232f52);color:inherit;padding:0}
+.kreal{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;margin-top:14px}
+.kreal canvas{width:220px;height:220px;image-rendering:pixelated;border-radius:10px;border:1px solid var(--line)}
 #calc{font:15px/1.7 "JetBrains Mono",monospace;background:var(--bg);border-radius:10px;padding:10px 12px;margin-top:12px;overflow-wrap:anywhere}
 </style>
 <section id="kernel">
 <h2>Kernel เลื่อนทีละช่อง (Convolution)</h2>
-<p class="lead">kernel 3×3 วางทับภาพ คูณค่าที่ตรงกันแล้วบวกรวม ได้ 1 ช่องของผลลัพธ์ จากนั้นเลื่อนไปช่องถัดไป · คลิกช่องในภาพ I เพื่อสลับ 0/1</p>
+<p class="lead">Kernel = “กติกา” ว่าค่าใหม่ของแต่ละจุด คิดจากตัวเองและเพื่อน 8 จุดรอบตัวอย่างไร · กด <b>ถัดไป ▶</b> ดูทีละช่อง · คลิกช่องในภาพเพื่อเปลี่ยนค่า · พิมพ์ตัวเลขใน kernel เองได้</p>
 <div class="card">
+<div class="ksteps"><div class="s1"><b>① วาง</b>kernel 3×3 ทับภาพ (กรอบแดง)</div><div class="s2"><b>② คูณ</b>ช่องที่ตรงกันทีละคู่ (ตารางกลาง)</div><div class="s3"><b>③ บวกรวม</b>ได้ 1 ช่องของผลลัพธ์ (ช่องเขียว) แล้วเลื่อนต่อ</div></div>
+<div class="row"><label for="kimg">ภาพ</label><select id="kimg"><option value="noise">จุด noise (50 กับ 255)</option><option value="x">ภาพ X (0 กับ 1)</option></select>
+<label for="kp">kernel</label><select id="kp"><option value="mean">เบลอ / เฉลี่ย (÷ 9)</option><option value="id">ไม่เปลี่ยน (Identity)</option><option value="x">ตัวอย่าง (X)</option><option value="sharp">ทำให้คม (Sharpen)</option><option value="edge">หาขอบ (Edge)</option><option value="sobel">Sobel X</option><option value="custom">กำหนดเอง</option></select></div>
 <div class="conv">
-<div><div class="g" id="gI"></div><div class="cap">I (ภาพ)</div></div>
+<div><div class="g" id="gI"></div><div class="cap">① ภาพ I</div></div>
 <div class="op">∗</div>
-<div><div class="g" id="gK"></div><div class="cap">K (kernel)</div></div>
+<div><div class="g" id="gK"></div><div class="cap">K (kernel) <span class="muted" id="kd"></span></div></div>
+<div class="op">→</div>
+<div><div class="g" id="gP"></div><div class="cap">② ค่า × kernel</div></div>
 <div class="op">=</div>
-<div><div class="g" id="gO"></div><div class="cap">I ∗ K</div></div>
+<div><div class="g" id="gO"></div><div class="cap">③ ผลลัพธ์ I ∗ K</div></div>
 </div>
 <div class="row" style="margin-top:14px">
 <button id="prev">◀ ก่อนหน้า</button><button class="pri" id="next">ถัดไป ▶</button><button id="play">เล่นอัตโนมัติ</button><button id="all">คำนวณทั้งหมด</button>
-<label for="kp">kernel</label><select id="kp"><option value="x">ตัวอย่าง (X)</option><option value="mean">Mean (เฉลี่ย ÷ 9)</option><option value="sharp">Sharpen</option><option value="sobel">Sobel X</option></select>
 </div>
 <div id="calc"></div>
+<div class="note" id="kexp"></div>
+<h3 style="margin:16px 0 4px">ใช้ kernel เดียวกันกับภาพจริง</h3>
+<div class="kreal"><div><canvas id="kc0" width="160" height="160"></canvas><div class="cap">ภาพเดิม</div></div><div><canvas id="kc1" width="160" height="160"></canvas><div class="cap" id="kc1c">หลังใช้ kernel</div></div></div>
 <pre id="code3"></pre>
-<div class="note">ตัวอย่างนี้แสดงเฉพาะตำแหน่งที่ kernel อยู่ในภาพครบ ภาพ 7×7 จึงได้ผล 5×5 ส่วน <code>cv2.filter2D</code> จริงจะเติมขอบให้ได้ขนาดเท่าภาพเดิม</div>
+<div class="note">ตารางด้านบนแสดงเฉพาะตำแหน่งที่ kernel อยู่ในภาพครบ ภาพ 7×7 จึงได้ผล 5×5 ส่วน <code>cv2.filter2D</code> จริง (ภาพผลไม้) เติมขอบให้ ได้ขนาดเท่าภาพเดิม และปัดค่าให้อยู่ในช่วง 0–255</div>
 </div>
 </section>
 
@@ -550,25 +567,51 @@ function fromHSV(){if(lock)return;lock=true;const[r,g,b]=hsv2rgb(+$('H').value,+
 fromRGB();
 
 /* ---------- 3 kernel ---------- */
-let I=[[0,1,1,1,0,0,0],[0,0,1,1,1,0,0],[0,0,0,1,1,1,0],[0,0,0,1,1,0,0],[0,0,1,1,0,0,0],[0,1,1,0,0,0,0],[1,1,0,0,0,0,0]];
-const KP={x:{k:[[1,0,1],[0,1,0],[1,0,1]],d:1,n:'np.array([[1,0,1],[0,1,0],[1,0,1]])'},mean:{k:[[1,1,1],[1,1,1],[1,1,1]],d:9,n:'np.ones((3,3), np.float32) / 9'},sharp:{k:[[0,-1,0],[-1,5,-1],[0,-1,0]],d:1,n:'np.array([[0,-1,0],[-1,5,-1],[0,-1,0]])'},sobel:{k:[[-1,0,1],[-2,0,2],[-1,0,1]],d:1,n:'np.array([[-1,0,1],[-2,0,2],[-1,0,1]])'}};
+const IMX=[[0,1,1,1,0,0,0],[0,0,1,1,1,0,0],[0,0,0,1,1,1,0],[0,0,0,1,1,0,0],[0,0,1,1,0,0,0],[0,1,1,0,0,0,0],[1,1,0,0,0,0,0]];
+const IMN=()=>Array.from({length:7},(_,i)=>Array.from({length:7},(_,j)=>i===3&&j===3?255:50));
+let I=IMN();
+const KP={id:{k:[[0,0,0],[0,1,0],[0,0,0]],d:1,e:'ใช้ค่าตัวเองอย่างเดียว เพื่อนบ้านคูณ 0 หมด ภาพจึงเหมือนเดิม'},
+mean:{k:[[1,1,1],[1,1,1],[1,1,1]],d:9,e:'ทุกช่องนับเท่ากันแล้วหาร 9 = หาค่าเฉลี่ยกับเพื่อนบ้าน จุดที่ต่างจากรอบข้าง (noise) จึงจางลง ภาพเบลอ'},
+x:{k:[[1,0,1],[0,1,0],[1,0,1]],d:1,e:'นับเฉพาะตัวเองกับ 4 มุม ช่องที่เป็น 0 ไม่ถูกนับ'},
+sharp:{k:[[0,-1,0],[-1,5,-1],[0,-1,0]],d:1,e:'นับตัวเอง 5 เท่า แล้วหักเพื่อนบน ล่าง ซ้าย ขวา ออก จุดที่ต่างจากรอบข้างจะยิ่งเด่น ภาพคมขึ้น'},
+edge:{k:[[-1,-1,-1],[-1,8,-1],[-1,-1,-1]],d:1,e:'ตัวเอง × 8 ลบเพื่อน 8 ตัว ถ้าเท่ากับรอบข้างได้ 0 (ดำ) เหลือเฉพาะจุดที่ต่าง = ขอบ'},
+sobel:{k:[[-1,0,1],[-2,0,2],[-1,0,1]],d:1,e:'ขวา − ซ้าย = หาขอบแนวตั้ง (ความสว่างเปลี่ยนจากซ้ายไปขวา)'},
+custom:{k:[[0,0,0],[0,1,0],[0,0,0]],d:1,e:'ลองพิมพ์ตัวเลขเอง : บวก = เอามารวม · ลบ = หักออก · 0 = ไม่สนใจ'}};
 let step=0,timer=null;const N=25;
 const fmt=v=>Number.isInteger(v)?String(v):v.toFixed(2);
-function outAt(i,j){const P=KP[$('kp').value];let s=0;for(let a=0;a<3;a++)for(let b=0;b<3;b++)s+=I[i+a][j+b]*P.k[a][b];return s/P.d}
-function draw3(){const P=KP[$('kp').value],ci=Math.floor(step/5),cj=step%5;
- $('gI').style.gridTemplateColumns='repeat(7,auto)';$('gK').style.gridTemplateColumns='repeat(3,auto)';$('gO').style.gridTemplateColumns='repeat(5,auto)';
- $('gI').innerHTML=I.flatMap((r,i)=>r.map((v,j)=>`<div data-i="${i}" data-j="${j}" class="${v?'one ':''}${i>=ci&&i<ci+3&&j>=cj&&j<cj+3?'win':''}">${v}</div>`)).join('');
- $('gK').innerHTML=P.k.flat().map(v=>`<div>${v}</div>`).join('');
- let o='';for(let i=0;i<5;i++)for(let j=0;j<5;j++){const k=i*5+j;o+=`<div class="${k<step?'done':k===step?'cur':''}">${k<=step?fmt(outAt(i,j)):''}</div>`}$('gO').innerHTML=o;
- const terms=[];for(let a=0;a<3;a++)for(let b=0;b<3;b++)terms.push(`${I[ci+a][cj+b]}×${P.k[a][b]}`);
- $('calc').innerHTML=`ตำแหน่งที่ ${step+1}/25 · ผลลัพธ์แถว ${ci} คอลัมน์ ${cj}<br>${terms.join(' + ')}${P.d>1?` แล้ว ÷ ${P.d}`:''} = <b>${fmt(outAt(ci,cj))}</b>`;
- $('code3').innerHTML=`kernel = ${esc(P.n)}\nresult = cv2.filter2D(img, -1, kernel)   <span class="c"># -1 = ชนิดข้อมูลเดียวกับภาพเดิม</span>`}
+const KK=()=>KP[$('kp').value];
+const gcol=v=>{const g=Math.max(0,Math.min(255,Math.round(v)));return `background:rgb(${g},${g},${g});color:${g>130?'#111':'#fff'}`};
+const gray=()=>$('kimg').value==='noise';
+function outAt(i,j){const P=KK();let s=0;for(let a=0;a<3;a++)for(let b=0;b<3;b++)s+=I[i+a][j+b]*P.k[a][b];return s/P.d}
+function knp(P){const t=JSON.stringify(P.k).replace(/,/g,', ').replace(/\], \[/g,'], [');return P.d>1?`np.array(${t}, np.float32) / ${P.d}`:`np.array(${t}, np.float32)`}
+function draw3(){const P=KK(),ci=Math.floor(step/5),cj=step%5,G=gray();
+ $('gI').style.gridTemplateColumns='repeat(7,auto)';$('gK').style.gridTemplateColumns='repeat(3,auto)';$('gP').style.gridTemplateColumns='repeat(3,auto)';$('gO').style.gridTemplateColumns='repeat(5,auto)';
+ $('gI').innerHTML=I.flatMap((r,i)=>r.map((v,j)=>{const w=i>=ci&&i<ci+3&&j>=cj&&j<cj+3;return `<div data-i="${i}" data-j="${j}" class="${!G&&v?'one ':''}${w?'win':''}" style="${G?gcol(v)+(w?';outline:3px solid #e53935;outline-offset:-3px':''):''}">${v}</div>`})).join('');
+ $('gK').innerHTML=P.k.flat().map((v,n)=>`<input data-n="${n}" value="${v}" inputmode="numeric" aria-label="kernel ช่อง ${n+1}">`).join('');
+ $('kd').textContent=P.d>1?`(แล้ว ÷ ${P.d})`:'';
+ let pr='',sum=0;for(let a=0;a<3;a++)for(let b=0;b<3;b++){const v=I[ci+a][cj+b],k=P.k[a][b],p=v*k;sum+=p;pr+=`<div class="${p===0?'z':''}">${v}×${k}<br>=${p}</div>`}$('gP').innerHTML=pr;
+ let o='';for(let i=0;i<5;i++)for(let j=0;j<5;j++){const k=i*5+j,v=outAt(i,j);o+=`<div class="${k<step?'done':k===step?'cur':''}" style="${G&&k<=step&&k!==step?gcol(v):''}">${k<=step?(G?Math.round(v):fmt(v)):''}</div>`}$('gO').innerHTML=o;
+ const val=sum/P.d,cv=Math.max(0,Math.min(255,Math.round(val)));
+ $('calc').innerHTML=`ตำแหน่งที่ ${step+1}/25 · ผลลัพธ์แถว ${ci} คอลัมน์ ${cj}<br>② รวมผลคูณ = ${P.d>1||(G&&cv!==val)?sum:`<b>${sum}</b>`}${P.d>1?` → ÷ ${P.d} = ${fmt(val)}`:''}${G&&cv!==val?` → ปัดให้อยู่ใน 0–255 = <b>${cv}</b>`:P.d>1?` ≈ <b>${fmt(val)}</b>`:''}`;
+ $('kexp').innerHTML=`<b>kernel นี้ทำอะไร :</b> ${P.e}`+(G&&$('kp').value==='mean'?'<br>ดูช่องกลาง : (50 × 8 + 255) ÷ 9 ≈ 73 จุดขาวจ้า 255 จางลงเหลือ 73':'');
+ $('code3').innerHTML=`kernel = ${esc(knp(P))}\nresult = cv2.filter2D(img, -1, kernel)   <span class="c"># -1 = ชนิดข้อมูลเดียวกับภาพเดิม</span>`;
+ realK()}
+const kimg=new Image();kimg.src='data:image/jpeg;base64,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';let kpx=null;
+kimg.onload=()=>{const c=$('kc0').getContext('2d');c.drawImage(kimg,0,0);kpx=c.getImageData(0,0,160,160);realK()};
+function realK(){if(!kpx)return;const P=KK(),W=160,H=160,s=kpx.data,out=new ImageData(W,H),d=out.data;
+ const R=(i,n)=>i<0?-i:i>=n?2*n-2-i:i;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++)for(let c=0;c<3;c++){let t=0;for(let a=0;a<3;a++)for(let b=0;b<3;b++)t+=s[(R(y+a-1,H)*W+R(x+b-1,W))*4+c]*P.k[a][b];t/=P.d;d[(y*W+x)*4+c]=t<0?0:t>255?255:Math.round(t)}
+ for(let i=3;i<d.length;i+=4)d[i]=255;
+ $('kc1').getContext('2d').putImageData(out,0,0);$('kc1c').textContent='หลังใช้ kernel : '+$('kp').selectedOptions[0].text}
 $('next').onclick=()=>{step=Math.min(N-1,step+1);draw3()};$('prev').onclick=()=>{step=Math.max(0,step-1);draw3()};
 $('all').onclick=()=>{stop();step=N-1;draw3()};
 function stop(){clearInterval(timer);timer=null;$('play').textContent='เล่นอัตโนมัติ'}
 $('play').onclick=()=>{if(timer)return stop();if(step>=N-1)step=0;$('play').textContent='หยุด';timer=setInterval(()=>{step++;draw3();if(step>=N-1)stop()},700)};
 $('kp').onchange=()=>{step=0;draw3()};
-$('gI').addEventListener('click',e=>{const d=e.target.dataset;if(d.i===undefined)return;I[+d.i][+d.j]^=1;draw3()});
+$('kimg').onchange=()=>{I=gray()?IMN():IMX.map(r=>r.slice());if(gray()&&$('kp').value==='x')$('kp').value='mean';if(!gray()&&$('kp').value==='mean')$('kp').value='x';step=0;draw3()};
+$('gI').addEventListener('click',e=>{const d=e.target.dataset;if(d.i===undefined)return;const i=+d.i,j=+d.j;I[i][j]=gray()?(I[i][j]===255?50:255):I[i][j]^1;draw3()});
+$('gK').addEventListener('change',e=>{const n=e.target.dataset.n;if(n===undefined)return;const v=parseFloat(e.target.value);if(!isFinite(v)){draw3();return}
+ const cur=KK();KP.custom.k=cur.k.map(r=>r.slice());KP.custom.d=cur.d;KP.custom.k[Math.floor(n/3)][n%3]=v;$('kp').value='custom';draw3()});
 draw3();
 
 /* ---------- shared helpers ---------- */
