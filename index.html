@@ -310,8 +310,14 @@ table.ct tr.out td{color:var(--red);text-decoration:line-through}
 <!-- ===== Edge ===== -->
 <section id="edge">
 <h2>Edge Detection: Sobel · Laplacian · Canny</h2>
-<p class="lead">ขอบคือที่ที่ค่าความสว่างเปลี่ยนเร็ว · ภาพมีสี่เหลี่ยมสว่าง (ซ้าย) และสี่เหลี่ยมจาง (ขวา) · คลิก pixel เพื่อดูการคำนวณ</p>
+<p class="lead">ภาพมีสี่เหลี่ยมสว่าง (ซ้าย) และสี่เหลี่ยมจาง (ขวา) · <b>คลิก pixel ในภาพซ้าย</b> เพื่อดูการคำนวณทีละขั้นแบบง่าย</p>
 <div class="card">
+<div class="eintro">
+<div><b class="t">ขอบคืออะไร?</b>ขอบคือจุดที่ค่าความสว่าง<b>เปลี่ยนทันที</b> เหมือนขั้นบันได<br>
+<span class="erow"><span style="background:rgb(40,40,40);color:#fff">40</span><span style="background:rgb(40,40,40);color:#fff">40</span><span style="background:rgb(40,40,40);color:#fff">40</span><span style="background:rgb(40,40,40);color:#fff">40</span></span> ข้างกันเท่ากัน → ต่าง 0 = <b>พื้นเรียบ</b><br>
+<span class="erow"><span style="background:rgb(40,40,40);color:#fff">40</span><span style="background:rgb(40,40,40);color:#fff">40</span><span style="background:rgb(200,200,200);color:#000">200</span><span style="background:rgb(200,200,200);color:#000">200</span></span> 200 − 40 = 160 → ต่างมาก = <b>ขอบ</b></div>
+<div id="eGuide"></div>
+</div>
 <div class="row"><span class="muted">วิธี</span><div class="seg" id="eOp"><button data-op="sx" aria-pressed="true">Sobel X</button><button data-op="sy">Sobel Y</button><button data-op="sxy">Sobel XY</button><button data-op="lap">Laplacian</button><button data-op="canny">Canny</button></div></div>
 <div class="row" id="eDdRow"><label for="eDd">ddepth</label><select id="eDd"><option value="u8">-1 (uint8 เหมือนภาพเดิม)</option><option value="f64">cv2.CV_64F แล้ว convertScaleAbs</option></select></div>
 <div id="eCanny" hidden>
@@ -323,6 +329,7 @@ table.ct tr.out td{color:var(--red);text-decoration:line-through}
 <div><div class="pg" id="eO"></div><div class="cap" id="eOcap"></div></div>
 </div>
 <div class="detail" id="eDet"></div>
+<div class="esum" id="eSum"></div>
 <div class="info" id="eCalc"></div>
 <pre id="code8"></pre>
 <div class="note" id="eNote"></div>
@@ -359,6 +366,15 @@ table.ct tr.out td{color:var(--red);text-decoration:line-through}
 .mini{display:inline-grid;gap:2px;vertical-align:top}
 .mini div{min-width:34px;height:30px;display:grid;place-items:center;border-radius:4px;font:600 13px "JetBrains Mono",monospace;padding:0 3px}
 .mini.w div{background:light-dark(#e7ecfb,#232f52);color:var(--ink)}
+.mini.p div{min-width:58px;height:38px;font-size:12px;line-height:1.2;text-align:center;background:light-dark(#eef1f6,#1b2338);color:var(--ink)}
+.mini.p div.z{opacity:.35}
+.eintro{display:grid;grid-template-columns:1.1fr 1fr;gap:12px;margin-bottom:14px}
+.eintro>div{background:var(--bg);border-radius:10px;padding:10px 12px;font-size:15px}
+.eintro b.t{display:block;font-size:16px;margin-bottom:4px}
+.erow{display:inline-flex;gap:3px;margin:4px 0;vertical-align:middle}
+.erow span{width:38px;height:30px;display:grid;place-items:center;border-radius:4px;font:600 13px "JetBrains Mono",monospace}
+.esum{font-size:15px;line-height:1.8;background:light-dark(#eaf6ec,#16281c);border-left:4px solid var(--grn);border-radius:0 10px 10px 0;padding:10px 12px;margin-top:10px}
+@media(max-width:760px){.eintro{grid-template-columns:1fr}}
 .detail{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;margin-top:10px}
 .sorted span{display:inline-block;padding:2px 5px;margin:2px;border-radius:4px;background:var(--bg);font:600 13px "JetBrains Mono",monospace}
 .sorted span.mid{background:#b7f07a;color:#14213d}
@@ -789,6 +805,25 @@ function drawE(){const op=eOp(),dd=$('eDd').value,[sy,sx]=eSel,isC=op==='canny';
  if(isC){det+=box('kernel X',KX,1)+box('kernel Y',KY,1);const gx=C.gx[sy][sx],gy=C.gy[sy][sx],mg2=C.mag[sy][sx],[a,b,dir]=C.nb(sy,sx),M=(y,x)=>y<0||x<0||y>=EH||x>=EW?0:C.mag[y][x];
   const cat=mg2>C.t2?'ขอบแน่นอน (> Threshold2)':mg2>C.t1?'ขอบอ่อน (อยู่ระหว่าง Threshold1–2)':'ไม่ใช่ขอบ (≤ Threshold1)';
   calc=`gx = ${gx} · gy = ${gy} · ความแรงขอบ = |gx| + |gy| = <b>${mg2}</b> → ${cat}<br>เทียบเพื่อนบ้านแนว${dir}: ${M(...a)}, ${M(...b)} → ${C.keep[sy][sx]?'เป็นค่าสูงสุด เก็บไว้':mg2>C.t1?'ไม่ใช่ค่าสูงสุด ตัดทิ้งเพื่อให้เส้นบาง':'–'}<br>ผลสุดท้าย = <b>${C.edge[sy][sx]}</b>`}
+ const pg=K=>{let h='';for(let a=0;a<3;a++)for(let b=0;b<3;b++){const v=m[a][b],k=K[a][b],p=v*k;h+=`<div class="${p===0?'z':''}">${v}×${k}<br>=${p}</div>`}return `<div><div class="muted">ค่า × kernel</div><div class="mini p" style="grid-template-columns:repeat(3,auto)">${h}</div></div>`};
+ const side=(cells)=>cells.map(([a,b,w])=>(w===2?'2×':'')+m[a][b]).join(' + ');
+ const tot=(cells)=>cells.reduce((t,[a,b,w])=>t+w*m[a][b],0);
+ const meaning=v=>Math.abs(v)<20?'ต่างกันน้อย = <b>พื้นเรียบ</b> (ดำ)':v>0?'ค่าบวกมาก = <b>ขอบ</b> (ขาว)':'ค่าติดลบ = ขอบกลับทิศ (สว่าง → มืด)'+(dd==='u8'?' ถูกตัดเป็น 0 จึงไม่เห็น':' ใช้ค่าสัมบูรณ์จึงเห็นเป็นขาว');
+ const R=[[0,2,1],[1,2,2],[2,2,1]],L=[[0,0,1],[1,0,2],[2,0,1]],B=[[2,0,1],[2,1,2],[2,2,1]],T=[[0,0,1],[0,1,2],[0,2,1]];
+ let sum='';
+ const sob=(n,P,Q,pn,qn)=>{const a=tot(P),b=tot(Q),v=a-b;return `<b>${n} แบบง่าย :</b> ${pn} − ${qn}<br>${pn} = ${side(P)} = ${a}<br>${qn} = ${side(Q)} = ${b}<br>${a} − ${b} = <b>${v}</b> → ${meaning(v)}`};
+ if(op==='sx'){det+=pg(KX);sum=sob('Sobel X',R,L,'(คอลัมน์ขวา)','(คอลัมน์ซ้าย)')}
+ if(op==='sy'){det+=pg(KY);sum=sob('Sobel Y',B,T,'(แถวล่าง)','(แถวบน)')}
+ if(op==='sxy'){sum=sob('Sobel X',R,L,'(ขวา)','(ซ้าย)')+'<br>'+sob('Sobel Y',B,T,'(ล่าง)','(บน)')+'<br>รวม 2 ทิศด้วย bitwise_or = <b>'+eVal('sxy',dd,sy,sx)+'</b>'}
+ if(op==='lap'){det+=pg(KL);const nb4=m[0][1]+m[1][0]+m[1][2]+m[2][1],c=m[1][1],v=nb4-4*c;sum=`<b>Laplacian แบบง่าย :</b> (เพื่อน บน ล่าง ซ้าย ขวา) − 4 × ตัวเอง<br>${m[0][1]} + ${m[1][0]} + ${m[1][2]} + ${m[2][1]} = ${nb4}  ·  4 × ${c} = ${4*c}<br>${nb4} − ${4*c} = <b>${v}</b> → ${Math.abs(v)<20?'ใกล้ 0 = <b>พื้นเรียบ</b> (ดำ)':v>0?'ค่าบวก = ตัวเองมืดกว่าเพื่อน (ฝั่งมืดของขอบ) → <b>ขอบ</b>':'ค่าติดลบ = ตัวเองสว่างกว่าเพื่อน (ฝั่งสว่างของขอบ)'+(dd==='u8'?' ถูกตัดเป็น 0 จึงไม่เห็น':' ใช้ค่าสัมบูรณ์จึงเห็นเป็นขาว')}`}
+ if(isC){const mg2=C.mag[sy][sx];sum=`<b>Canny แบบง่าย :</b> ความแรงขอบของจุดนี้ = <b>${mg2}</b><br>${mg2>C.t2?`มากกว่า Threshold2 (${C.t2}) → ขอบแน่นอน`:mg2>C.t1?`อยู่ระหว่าง ${C.t1} กับ ${C.t2} → ขอบอ่อน เก็บไว้เฉพาะเมื่อติดกับขอบแน่นอน`:`ไม่เกิน Threshold1 (${C.t1}) → ไม่ใช่ขอบ`}<br>ผลสุดท้าย = <b>${C.edge[sy][sx]}</b> (${C.edge[sy][sx]?'ขาว = ขอบ':'ดำ = ไม่ใช่ขอบ'})`}
+ $('eSum').innerHTML=sum;
+ const G={sx:'<b class="t">Sobel X ทำงานอย่างไร?</b>เอา<b>ด้านขวา ลบ ด้านซ้าย</b> ของจุดที่เลือก (แถวกลางนับ 2 เท่า)<br>ต่างมาก = มีขอบ<b>แนวตั้ง</b> · เท่ากัน = 0 (ดำ)',
+  sy:'<b class="t">Sobel Y ทำงานอย่างไร?</b>เอา<b>ด้านล่าง ลบ ด้านบน</b> ของจุดที่เลือก (คอลัมน์กลางนับ 2 เท่า)<br>ต่างมาก = มีขอบ<b>แนวนอน</b> · เท่ากัน = 0 (ดำ)',
+  sxy:'<b class="t">Sobel XY ทำงานอย่างไร?</b>ทำ Sobel X (ขอบแนวตั้ง) และ Sobel Y (ขอบแนวนอน)<br>แล้ว<b>รวมกัน</b> จึงได้ขอบครบทุกด้านของสี่เหลี่ยม',
+  lap:'<b class="t">Laplacian ทำงานอย่างไร?</b>เทียบตัวเองกับ<b>เพื่อน 4 ตัว</b> (บน ล่าง ซ้าย ขวา)<br>ถ้าเท่ากับเพื่อน = 0 · ถ้าต่าง = ขอบ หาได้ทุกทิศใน kernel เดียว',
+  canny:'<b class="t">Canny ทำงานอย่างไร? (3 ขั้น)</b>1. หาความแรงขอบด้วย Sobel X และ Y<br>2. ทำเส้นให้บางเหลือ 1 pixel<br>3. ใช้ 2 เกณฑ์ : แรงมาก = ขอบ · แรงปานกลาง = เก็บถ้าต่อกับขอบ · แรงน้อย = ทิ้ง'};
+ $('eGuide').innerHTML=G[op];
  $('eDet').innerHTML=det;$('eCalc').innerHTML=calc;
  const S=(n,a,b)=>dd==='u8'?`${n} = cv2.Sobel(img, -1, ${a}, ${b})`:`${n.toLowerCase()} = cv2.Sobel(img, cv2.CV_64F, ${a}, ${b})\n${n} = cv2.convertScaleAbs(${n.toLowerCase()})`;
  $('code8').innerHTML=op==='sx'?S('SobelX',1,0):op==='sy'?S('SobelY',0,1):op==='sxy'?S('SobelX',1,0)+'\n'+S('SobelY',0,1)+'\nSobelXY = cv2.bitwise_or(SobelX, SobelY)':op==='lap'?(dd==='u8'?'lap = cv2.Laplacian(img, -1)':'lap = cv2.Laplacian(img, cv2.CV_64F)\nlap = cv2.convertScaleAbs(lap)'):`canny = cv2.Canny(img, ${$('eT1').value}, ${$('eT2').value})   <span class="c"># Threshold1, Threshold2</span>`;
