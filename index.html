@@ -250,6 +250,12 @@ pre .c{color:#7fd38a}pre .s{color:#ffb86b}
 .pg{display:grid;gap:2px}
 .pg div{aspect-ratio:1;display:grid;place-items:center;font:600 clamp(9px,1.3vw,12px) "JetBrains Mono",monospace;border-radius:3px}
 .chg{outline:3px solid var(--org);outline-offset:-3px}
+.chg.r1{outline-color:#ff9b45}.chg.r2{outline-color:#4f8cff}.chg.r3{outline-color:#c45cff}
+.itbox{background:var(--bg);border-radius:10px;padding:10px 12px;margin-top:12px;font-size:15px;line-height:1.7}
+.itbox .t{font-weight:700;font-size:16px}
+.itsteps{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+.itsteps span.s{padding:3px 10px;border-radius:8px;border:2px solid #888;font-weight:600}
+.itsteps span.s.r1{border-color:#ff9b45}.itsteps span.s.r2{border-color:#4f8cff}.itsteps span.s.r3{border-color:#c45cff}
 [hidden]{display:none!important}
 .cvw{width:100%;height:auto;border-radius:8px;border:1px solid var(--line);background:#fff;display:block}
 #hist{cursor:ew-resize;touch-action:none}
@@ -291,13 +297,14 @@ table.ct tr.out td{color:var(--red);text-decoration:line-through}
 <!-- ===== Morphology ===== -->
 <section id="morph">
 <h2>Morphology: ขนาด kernel และ iterations</h2>
-<p class="lead">ภาพ Gray ผ่าน THRESH_BINARY ก่อน แล้วเลือกคำสั่ง ขนาด kernel และจำนวนรอบ · กรอบส้ม = pixel ที่เปลี่ยนไปจากภาพ threshold</p>
+<p class="lead">ภาพ Gray ผ่าน THRESH_BINARY ก่อน แล้วเลือกคำสั่ง ขนาด kernel และจำนวนรอบ · กรอบสี = pixel ที่เปลี่ยนไปจากภาพ threshold (ส้ม = รอบ 1 · ฟ้า = รอบ 2 · ม่วง = รอบ 3)</p>
 <div class="card">
 <div class="row"><label for="mT">threshold T = <b id="mTv"></b></label><input type="range" id="mT" min="0" max="255" value="127"></div>
 <div class="row"><span class="muted">คำสั่ง</span><div class="seg" id="mOp"><button data-op="dilate" aria-pressed="true">Dilation</button><button data-op="erode">Erosion</button><button data-op="open">Opening</button><button data-op="close">Closing</button></div></div>
 <div class="row"><label for="mK">kernel</label><select id="mK"><option value="2" selected>2 × 2</option><option value="3">3 × 3</option><option value="5">5 × 5</option></select>
 <label for="mIt">iterations</label><select id="mIt"><option>1</option><option selected>2</option><option>3</option></select>
 <span class="muted">รูปร่าง kernel (ส้ม = จุดอ้างอิง)</span><div class="mini w" id="mKer"></div></div>
+<div class="itbox" id="mIter"></div>
 <div class="grids" style="margin-top:12px">
 <div><div class="pg" id="mS"></div><div class="cap" id="mScap"></div></div>
 <div><div class="pg" id="mR"></div><div class="cap" id="mRcap"></div></div>
@@ -749,7 +756,9 @@ const mOp=seg('mOp',drawM);
 function drawM(){const T=+$('mT').value,k=+$('mK').value,n=+$('mIt').value,op=mOp();$('mTv').textContent=T;
  const S=G.map(r=>r.map(v=>v>T?255:0));
  const R=op==='erode'?mRep(S,k,n,true):op==='dilate'?mRep(S,k,n,false):op==='open'?mRep(mRep(S,k,n,true),k,n,false):mRep(mRep(S,k,n,false),k,n,true);
- const cell=(v,ch,y,x)=>`<div class="${ch?'chg':''}" style="background:${v?'#fff':'#000'};color:${v?'#000':'#888'};border:1px solid #445">${v}</div>`;
+ const mono=op==='erode'||op==='dilate',ST=[S];if(mono)for(let i=0;i<n;i++)ST.push(mRep(ST[i],k,1,op==='erode'));
+ const rnd=(y,x)=>{if(!mono)return'';for(let i=1;i<ST.length;i++)if(ST[i][y][x]!==ST[i-1][y][x])return' r'+i;return''};
+ const cell=(v,ch,y,x)=>`<div class="${ch?'chg'+rnd(y,x):''}" style="background:${v?'#fff':'#000'};color:${v?'#000':'#888'};border:1px solid #445">${v}</div>`;
  $('mS').style.gridTemplateColumns=$('mR').style.gridTemplateColumns=`repeat(${TW},minmax(0,1fr))`;
  $('mS').innerHTML=S.flatMap((r,y)=>r.map((v,x)=>cell(v,0,y,x))).join('');
  $('mR').innerHTML=R.flatMap((r,y)=>r.map((v,x)=>cell(v,v!==S[y][x],y,x))).join('');
@@ -757,13 +766,20 @@ function drawM(){const T=+$('mT').value,k=+$('mK').value,n=+$('mIt').value,op=mO
  $('mScap').textContent=`result (threshold) · ขาว ${cnt(S)} pixel`;
  const nm={erode:'erosion',dilate:'dilation',open:'opening',close:'closing'}[op];
  $('mRcap').textContent=`${nm} · ขาว ${cnt(R)} pixel`;
+ const cn=A=>A.flat().filter(v=>v).length,TH={dilate:'ขยายสีขาว',erode:'หดสีขาว'};
+ let st='';
+ if(mono){st=`<span class="s">เริ่ม : ขาว ${cn(ST[0])}</span>`+ST.slice(1).map((A,i)=>`→ <span class="s r${i+1}">รอบ ${i+1} : ขาว ${cn(A)}</span>`).join(' ')}
+ else{const f=op==='open'?['หด','ขยาย']:['ขยาย','หด'];st=`<span class="s">เริ่ม : ขาว ${cn(S)}</span> → <span class="s">${f[0]} ${n} รอบ</span> → <span class="s">${f[1]} ${n} รอบ</span> → <span class="s">ผล : ขาว ${cn(R)}</span>`}
+ $('mIter').innerHTML=`<span class="t">iterations คืออะไร?</span> คือ<b>จำนวนรอบที่ทำซ้ำ</b> แต่ละรอบเอาผลของรอบก่อนมาทำต่อ เหมือนทาสีซ้ำหลายรอบ<br>`+
+  (mono?`${TH[op]}รอบละ 1 ชั้น ทำ ${n} รอบ = ${TH[op]} ${n} ชั้น · สีกรอบในภาพขวาบอกว่าช่องนั้นเปลี่ยนในรอบไหน`:`${op==='open'?'Opening':'Closing'} กับ iterations=${n} คือ${op==='open'?'หด':'ขยาย'}ครบ ${n} รอบก่อน แล้วจึง${op==='open'?'ขยาย':'หด'}อีก ${n} รอบ (ไม่ใช่สลับกันทีละรอบ)`)+
+  `<div class="itsteps">${st}</div>`;
  const a=k>>1;$('mKer').style.gridTemplateColumns=`repeat(${k},auto)`;
  $('mKer').innerHTML=[...Array(k*k)].map((_,i)=>`<div style="${(i/k|0)===a&&i%k===a?'background:#ff9b45;color:#14213d':''}">1</div>`).join('');
  const call={erode:`cv2.erode(result, kernel, iterations=${n})`,dilate:`cv2.dilate(result, kernel, iterations=${n})`,open:`cv2.morphologyEx(result, cv2.MORPH_OPEN, kernel, iterations=${n})`,close:`cv2.morphologyEx(result, cv2.MORPH_CLOSE, kernel, iterations=${n})`}[op];
  const cm={erode:'กัดกร่อนบริเวณสีขาวให้บางลง (ลบจุด noise ขาวเล็ก ๆ)',dilate:'ขยายบริเวณสีขาวให้หนาขึ้น (เติมช่องว่างเล็ก ๆ)',open:'Erosion ก่อน แล้วค่อย Dilation (ลบ noise แต่คงขนาดวัตถุ)',close:'Dilation ก่อน แล้วค่อย Erosion (อุดรูในวัตถุ)'}[op];
  $('code4').innerHTML=`ret, result = cv2.threshold(gray, ${T}, 255, cv2.THRESH_BINARY)\nkernel = np.ones((${k}, ${k}), np.uint8)\n\n<span class="c"># ${cm}</span>\n${nm} = ${call}`;
  $('mNote').innerHTML=(op==='erode'?'Erosion: pixel ขาวจะอยู่รอดเมื่อทุกช่องที่ kernel ครอบเป็นขาว':op==='dilate'?'Dilation: ถ้ามีช่องขาวอย่างน้อย 1 ช่องในที่ kernel ครอบ pixel นั้นจะเป็นขาว':op==='open'?`Opening = Erosion ${n} รอบ แล้ว Dilation ${n} รอบ`:`Closing = Dilation ${n} รอบ แล้ว Erosion ${n} รอบ`)+
- ` · iterations=${n} คือทำซ้ำ ${n} รอบ`+(k===2?'<br>kernel 2×2 ไม่มีจุดกึ่งกลาง OpenCV ใช้ช่องขวาล่าง (ส้ม) เป็นจุดอ้างอิง ผลจึงเอียงไปทางซ้ายบนเล็กน้อย':'')}
+ ` · iterations=${n} คือทำซ้ำ ${n} รอบ`+(k===2?'<br>kernel 2×2 ไม่มีจุดกึ่งกลาง OpenCV ใช้ช่องขวาล่าง (ส้ม) เป็นจุดอ้างอิง ผลจึงเลื่อนไปทางขวาล่างรอบละ 1 ช่อง':'')}
 $('mT').addEventListener('input',drawM);$('mK').onchange=drawM;$('mIt').onchange=drawM;drawM();
 
 /* ---------- Edge ---------- */
