@@ -507,13 +507,14 @@ table.ct tr.out td{color:var(--red);text-decoration:line-through}
 <p class="lead">ลากกรอบสีฟ้า (YOLO ทาย) ไปวางทับกรอบสีเขียว (เฉลย) · ลากมุมขวาล่างเพื่อย่อ/ขยาย · ดูว่า IoU เปลี่ยนอย่างไร</p>
 <div class="two">
 <div class="card">
-<div class="legend"><span><i style="background:#2e9e4f"></i>กรอบเฉลย (คนวาด)</span><span><i style="background:#3c78d8"></i>กรอบที่ YOLO ทาย</span><span><i style="background:#ff8a8a"></i>ส่วนที่ทับกัน</span></div>
+<div class="legend"><span><i style="background:#2e9e4f"></i>กรอบเฉลย (ตำแหน่งจริงของวัตถุ)</span><span><i style="background:#3c78d8"></i>กรอบที่ YOLO ทาย</span><span><i style="background:#ff8a8a"></i>ส่วนที่ทับกัน</span></div>
 <canvas id="iouCv" width="600" height="390" aria-label="ลากกรอบเพื่อดูค่า IoU"></canvas>
 <div class="row" style="margin-top:10px"><span class="muted">ลองแบบนี้</span>
 <button data-p="same">ตรงเป๊ะ</button><button data-p="small">เลื่อนนิดเดียว</button><button data-p="half">เลื่อนครึ่งหนึ่ง</button><button data-p="big">ใหญ่เกินไป</button><button data-p="none">ไม่ทับเลย</button></div>
 </div>
 <div class="card">
-<div class="note" style="margin-top:0"><b>เปรียบเทียบ :</b> เอากระดาษ 2 แผ่นมาวางซ้อนกัน แล้วถามว่า "ส่วนที่ทับกัน" คิดเป็นกี่ส่วนของ "พื้นที่ทั้งหมดที่กระดาษ 2 แผ่นปิดอยู่" · ทับกันพอดี = 1 · ไม่ทับเลย = 0</div>
+<div class="note" style="margin-top:0;border-left-color:var(--blue);background:light-dark(#eaf1fd,#16233a)"><b>กรอบเฉลยมาจากไหน?</b> ไม่ใช่เราวาด · ตอนสร้างชุดข้อมูล (เช่น COCO ที่ YOLO ใช้ฝึก) มีคนวาดกรอบรอบวัตถุจริงไว้ทุกภาพ เหมือน<b>กระดาษคำตอบของครู</b> · ใช้เทียบเฉพาะตอน<b>ทดสอบว่าโมเดลเก่งแค่ไหน</b> · ตอนใช้งานจริงหน้ากล้องไม่มีเฉลย</div>
+<div class="note"><b>เปรียบเทียบ :</b> เอากระดาษ 2 แผ่นมาวางซ้อนกัน แล้วถามว่า "ส่วนที่ทับกัน" คิดเป็นกี่ส่วนของ "พื้นที่ทั้งหมดที่กระดาษ 2 แผ่นปิดอยู่" · ทับกันพอดี = 1 · ไม่ทับเลย = 0</div>
 <div class="iouSteps">
 <div>1. ช่องที่ทับกัน<br><span class="muted">(สีแดง)</span><b class="n" id="iouI">0</b></div>
 <div>2. ช่องทั้งหมดที่ 2 กรอบปิดอยู่<br><span class="muted">(เขียว + ฟ้า นับซ้ำแค่ครั้งเดียว)</span><b class="n" id="iouU">0</b></div>
@@ -1082,7 +1083,7 @@ function draw(){
  const box=(b,f,st)=>{cx.fillStyle=f;cx.fillRect(b.x*C,b.y*C,b.w*C,b.h*C);cx.strokeStyle=st;cx.lineWidth=4;cx.strokeRect(b.x*C+2,b.y*C+2,b.w*C-4,b.h*C-4)};
  box(T,'rgba(46,158,79,.18)','#2e9e4f');box(P,'rgba(60,120,216,.18)','#3c78d8');
  const r=calc();if(r.I){const x=Math.max(T.x,P.x),y=Math.max(T.y,P.y);cx.fillStyle='rgba(255,90,90,.55)';cx.fillRect(x*C,y*C,r.w*C,r.h*C)}
- [[T,'#2e9e4f','เฉลย'],[P,'#3c78d8','ทาย']].forEach(([b,c,t])=>{cx.fillStyle=c;cx.fillRect(b.x*C+b.w*C-14,b.y*C+b.h*C-14,14,14);cx.font='bold 15px Sarabun,sans-serif';cx.fillText(t,b.x*C+6,b.y*C+19)});
+ [[T,'#2e9e4f','เฉลย'],[P,'#3c78d8','YOLO ทาย']].forEach(([b,c,t])=>{cx.fillStyle=c;cx.fillRect(b.x*C+b.w*C-14,b.y*C+b.h*C-14,14,14);cx.font='bold 15px Sarabun,sans-serif';cx.fillText(t,b.x*C+6,b.y*C+19)});
  $('iouI').textContent=r.I;$('iouU').textContent=r.U;$('iouV').textContent=r.v.toFixed(2);
  const ok=r.v>=0.5,ve=$('iouVer');ve.style.background=ok?'light-dark(#e6f6ea,#16281c)':'light-dark(#fdeaea,#2c1717)';ve.style.color=ok?'var(--grn)':'var(--red)';
  ve.textContent=r.v>=0.999?'IoU = 1.00 → ทับกันพอดี ทายถูกเป๊ะ':ok?`IoU = ${r.v.toFixed(2)} ≥ 0.5 → นับว่าทายถูก (เจอวัตถุ)`:r.I?`IoU = ${r.v.toFixed(2)} < 0.5 → ทับกันน้อยไป นับว่าทายผิด`:'IoU = 0 → ไม่ทับกันเลย ทายผิด';
