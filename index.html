@@ -63,6 +63,7 @@ pre .c{color:#7fd38a}pre .s{color:#ffb86b}
 <a href="#edge">9 · Edge</a>
 <a href="#contour">10 · Contour</a>
 <a href="#yolo">11 · YOLO</a>
+<a href="#iou">12 · IoU</a>
 </nav>
 </div></header>
 <main>
@@ -490,12 +491,49 @@ table.ct tr.out td{color:var(--red);text-decoration:line-through}
 </div>
 </section>
 
+<!-- ===== 12 IoU ===== -->
+<style>
+#iouCv{width:100%;max-width:600px;height:auto;border-radius:10px;border:1px solid var(--line);touch-action:none;cursor:grab;background:#fff}
+.iouSteps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.iouSteps>div{background:var(--bg);border-radius:10px;padding:10px;text-align:center;font-size:15px}
+.iouSteps b.n{display:block;font:700 26px "JetBrains Mono",monospace}
+.iouVerdict{margin-top:12px;padding:12px;border-radius:10px;font-size:17px;font-weight:700;text-align:center}
+.legend span{display:inline-flex;align-items:center;gap:6px;margin-right:14px;font-size:15px}
+.legend i{width:18px;height:14px;border-radius:3px;display:inline-block}
+@media(max-width:700px){.iouSteps{grid-template-columns:1fr}}
+</style>
+<section id="iou">
+<h2>IoU : กรอบที่ทาย ตรงกับกรอบเฉลยแค่ไหน?</h2>
+<p class="lead">ลากกรอบสีฟ้า (YOLO ทาย) ไปวางทับกรอบสีเขียว (เฉลย) · ลากมุมขวาล่างเพื่อย่อ/ขยาย · ดูว่า IoU เปลี่ยนอย่างไร</p>
+<div class="two">
+<div class="card">
+<div class="legend"><span><i style="background:#2e9e4f"></i>กรอบเฉลย (คนวาด)</span><span><i style="background:#3c78d8"></i>กรอบที่ YOLO ทาย</span><span><i style="background:#ff8a8a"></i>ส่วนที่ทับกัน</span></div>
+<canvas id="iouCv" width="600" height="390" aria-label="ลากกรอบเพื่อดูค่า IoU"></canvas>
+<div class="row" style="margin-top:10px"><span class="muted">ลองแบบนี้</span>
+<button data-p="same">ตรงเป๊ะ</button><button data-p="small">เลื่อนนิดเดียว</button><button data-p="half">เลื่อนครึ่งหนึ่ง</button><button data-p="big">ใหญ่เกินไป</button><button data-p="none">ไม่ทับเลย</button></div>
+</div>
+<div class="card">
+<div class="note" style="margin-top:0"><b>เปรียบเทียบ :</b> เอากระดาษ 2 แผ่นมาวางซ้อนกัน แล้วถามว่า "ส่วนที่ทับกัน" คิดเป็นกี่ส่วนของ "พื้นที่ทั้งหมดที่กระดาษ 2 แผ่นปิดอยู่" · ทับกันพอดี = 1 · ไม่ทับเลย = 0</div>
+<div class="iouSteps">
+<div>1. ช่องที่ทับกัน<br><span class="muted">(สีแดง)</span><b class="n" id="iouI">0</b></div>
+<div>2. ช่องทั้งหมดที่ 2 กรอบปิดอยู่<br><span class="muted">(เขียว + ฟ้า นับซ้ำแค่ครั้งเดียว)</span><b class="n" id="iouU">0</b></div>
+<div>3. IoU = 1 ÷ 2<br><span class="muted">(ทับกัน ÷ ทั้งหมด)</span><b class="n" id="iouV">0</b></div>
+</div>
+<div class="iouVerdict" id="iouVer"></div>
+<div class="info" id="iouCalc" style="margin-top:10px"></div>
+<div class="note"><b>IoU ใช้ 2 ที่ใน YOLO</b><br>1. <b>วัดว่าทายถูกไหม</b> : IoU กับกรอบเฉลย ≥ 0.5 → นับว่าเจอวัตถุถูก<br>2. <b>ตัดกรอบซ้ำ (NMS)</b> : กรอบที่ทาย 2 กรอบทับกันมากกว่า iou ที่ตั้ง (ค่าเริ่มต้น 0.7) → ถือว่าเป็นวัตถุเดียวกัน เก็บกรอบที่ conf สูงกว่า ดูได้ในแท็บ 11 · YOLO</div>
+<pre id="codeIou"></pre>
+</div>
+</div>
+</section>
+
+
 <script>
 {
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /* ---------- tabs ---------- */
-const tabs=['coord','color','kernel','filter','contrast','thresh','adapt','morph','edge','contour','yolo'];
+const tabs=['coord','color','kernel','filter','contrast','thresh','adapt','morph','edge','contour','yolo','iou'];
 function route(){const h=location.hash.slice(1);const t=tabs.includes(h)?h:'coord';
  tabs.forEach(k=>$(k).classList.toggle('on',k===t));
  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+t));
@@ -1026,6 +1064,42 @@ $('yNext').onclick=()=>{nmsN=Math.min(res.pass.length,nmsN+1);draw()};$('yPrev')
 ['yConf','yIou'].forEach(id=>$(id).addEventListener('input',()=>{if(step===4)nmsN=1e9;draw()}));$('yG').onchange=()=>{step=2;draw()};
 img.onload=draw;addEventListener('hashchange',()=>{if(location.hash==='#yolo')draw()});
 }
+
+/* ---------- 12 IoU ---------- */
+(function(){
+const $=id=>document.getElementById(id);
+const cv=$('iouCv'),cx=cv.getContext('2d'),C=30,GW=20,GH=13;
+let T={x:4,y:3,w:7,h:6},P={x:7,y:5,w:7,h:6},drag=null;
+const presets={same:()=>({...T}),small:()=>({x:T.x+1,y:T.y,w:T.w,h:T.h}),half:()=>({x:T.x+Math.round(T.w/2),y:T.y+Math.round(T.h/2),w:T.w,h:T.h}),big:()=>({x:T.x-2,y:T.y-2,w:T.w+4,h:T.h+4}),none:()=>({x:T.x+T.w+1,y:T.y,w:T.w,h:T.h})};
+const clamp=b=>{b.w=Math.max(1,Math.min(GW,b.w));b.h=Math.max(1,Math.min(GH,b.h));b.x=Math.max(0,Math.min(GW-b.w,b.x));b.y=Math.max(0,Math.min(GH-b.h,b.y));return b};
+function calc(){const w=Math.max(0,Math.min(T.x+T.w,P.x+P.w)-Math.max(T.x,P.x)),h=Math.max(0,Math.min(T.y+T.h,P.y+P.h)-Math.max(T.y,P.y));const I=w*h,U=T.w*T.h+P.w*P.h-I;return{I,U,w,h,v:U?I/U:0}}
+function draw(){
+ const dk=matchMedia('(prefers-color-scheme: dark)').matches&&document.documentElement.dataset.theme!=='light'||document.documentElement.dataset.theme==='dark';
+ cx.fillStyle=dk?'#1b2338':'#fff';cx.fillRect(0,0,cv.width,cv.height);
+ cx.strokeStyle=dk?'#2b3a57':'#e3e8f0';cx.lineWidth=1;
+ for(let x=0;x<=GW;x++){cx.beginPath();cx.moveTo(x*C+.5,0);cx.lineTo(x*C+.5,GH*C);cx.stroke()}
+ for(let y=0;y<=GH;y++){cx.beginPath();cx.moveTo(0,y*C+.5);cx.lineTo(GW*C,y*C+.5);cx.stroke()}
+ const box=(b,f,st)=>{cx.fillStyle=f;cx.fillRect(b.x*C,b.y*C,b.w*C,b.h*C);cx.strokeStyle=st;cx.lineWidth=4;cx.strokeRect(b.x*C+2,b.y*C+2,b.w*C-4,b.h*C-4)};
+ box(T,'rgba(46,158,79,.18)','#2e9e4f');box(P,'rgba(60,120,216,.18)','#3c78d8');
+ const r=calc();if(r.I){const x=Math.max(T.x,P.x),y=Math.max(T.y,P.y);cx.fillStyle='rgba(255,90,90,.55)';cx.fillRect(x*C,y*C,r.w*C,r.h*C)}
+ [[T,'#2e9e4f','เฉลย'],[P,'#3c78d8','ทาย']].forEach(([b,c,t])=>{cx.fillStyle=c;cx.fillRect(b.x*C+b.w*C-14,b.y*C+b.h*C-14,14,14);cx.font='bold 15px Sarabun,sans-serif';cx.fillText(t,b.x*C+6,b.y*C+19)});
+ $('iouI').textContent=r.I;$('iouU').textContent=r.U;$('iouV').textContent=r.v.toFixed(2);
+ const ok=r.v>=0.5,ve=$('iouVer');ve.style.background=ok?'light-dark(#e6f6ea,#16281c)':'light-dark(#fdeaea,#2c1717)';ve.style.color=ok?'var(--grn)':'var(--red)';
+ ve.textContent=r.v>=0.999?'IoU = 1.00 → ทับกันพอดี ทายถูกเป๊ะ':ok?`IoU = ${r.v.toFixed(2)} ≥ 0.5 → นับว่าทายถูก (เจอวัตถุ)`:r.I?`IoU = ${r.v.toFixed(2)} < 0.5 → ทับกันน้อยไป นับว่าทายผิด`:'IoU = 0 → ไม่ทับกันเลย ทายผิด';
+ $('iouCalc').innerHTML=`เขียว ${T.w}×${T.h} = ${T.w*T.h} ช่อง · ฟ้า ${P.w}×${P.h} = ${P.w*P.h} ช่อง · ทับกัน ${r.w}×${r.h} = <b>${r.I}</b> ช่อง<br>ทั้งหมด = ${T.w*T.h} + ${P.w*P.h} − ${r.I} (ส่วนที่ทับนับซ้ำ จึงลบออก 1 ครั้ง) = <b>${r.U}</b> ช่อง<br>IoU = ${r.I} ÷ ${r.U} = <b>${r.v.toFixed(2)}</b>`;
+ $('codeIou').innerHTML=`def iou(a, b):          <span class="c"># กรอบ = (x1, y1, x2, y2)</span>\n    w = max(0, min(a[2], b[2]) - max(a[0], b[0]))\n    h = max(0, min(a[3], b[3]) - max(a[1], b[1]))\n    inter = w * h                           <span class="c"># ส่วนที่ทับกัน</span>\n    union = area(a) + area(b) - inter        <span class="c"># ทั้งหมด</span>\n    return inter / union\n\niou((${T.x}, ${T.y}, ${T.x+T.w}, ${T.y+T.h}), (${P.x}, ${P.y}, ${P.x+P.w}, ${P.y+P.h}))   <span class="c"># = ${r.v.toFixed(2)}</span>`;
+}
+const pos=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*cv.width/r.width/C,y:(e.clientY-r.top)*cv.height/r.height/C}};
+const hit=(b,p)=>p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h;
+const corner=(b,p)=>Math.abs(p.x-(b.x+b.w))<0.7&&Math.abs(p.y-(b.y+b.h))<0.7;
+cv.addEventListener('pointerdown',e=>{const p=pos(e);for(const b of [P,T]){if(corner(b,p)){drag={b,m:'r',p,o:{...b}};break}if(hit(b,p)){drag={b,m:'m',p,o:{...b}};break}}if(drag){cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing'}});
+cv.addEventListener('pointermove',e=>{const p=pos(e);if(!drag){cv.style.cursor=[P,T].some(b=>corner(b,p))?'nwse-resize':[P,T].some(b=>hit(b,p))?'grab':'default';return}
+ const dx=Math.round(p.x-drag.p.x),dy=Math.round(p.y-drag.p.y),b=drag.b,o=drag.o;
+ if(drag.m==='m'){b.x=o.x+dx;b.y=o.y+dy}else{b.w=o.w+dx;b.h=o.h+dy}clamp(b);draw()});
+const up=()=>{drag=null;cv.style.cursor='grab'};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+document.querySelectorAll('#iou [data-p]').forEach(bt=>bt.onclick=()=>{P=clamp(presets[bt.dataset.p]());draw()});
+draw();addEventListener('hashchange',()=>{if(location.hash==='#iou')draw()});
+})();
 </script>
 </body>
 </html>
